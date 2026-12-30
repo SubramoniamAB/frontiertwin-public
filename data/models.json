@@ -1,8 +1,8 @@
 {
  "schema": 1,
  "meta": {
-  "lastRefreshed": "2026-11-18",
-  "dataAsOf": "2026-11-16",
+  "lastRefreshed": "2026-12-30",
+  "dataAsOf": "2026-12-29",
   "cadence": "python3 ft.py refresh (cron / Task Scheduler)",
   "hardware": {
    "name": "NVIDIA DGX Spark",
@@ -12,6 +12,22 @@
   },
   "benchmark": "BenchLM category scores (0-100) and Artificial Analysis Intelligence Index v5.0.1",
   "changelog": [
+   {
+    "date": "2026-12-30",
+    "text": "Install models tab: OS-specific install steps (DGX Spark, Linux, macOS, Windows) for Ollama, llama.cpp, vLLM, LM Studio and MLX; one-click install in the self-hosted app. Qwen4-35B-A3B: Ollama tag qwen4:35b-a3b (vision, tools, thinking)."
+   },
+   {
+    "date": "2026-12-30",
+    "text": "Added GPT-6.3 Astra (new #1, 95.4), GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Neon, Gemini Helium, Claude Opus 5.6 and Sonnet 5.6 (estimated scores), Muse Ember 1.1."
+   },
+   {
+    "date": "2026-12-30",
+    "text": "Added Qwen4-35B-A3B (58.3, now the top scored Spark model, 64 tok/s) and Inkling 2 Mini (56.2); pending: Mistral 5 Nano, Ling 3.2 Air, Muse Glimmer 1.5, Nemotron-Labs Cascade-3."
+   },
+   {
+    "date": "2026-12-30",
+    "text": "BenchLM rescoring applied (Fable 5.2, Gemini 4 Carbon, Grok 4.7, Qwen3.8 27B, Qwen3.6-27B, gpt-oss-20b). Gemini 4 Argon retired; Hydrogen replaced by Helium."
+   },
    {
     "date": "2026-11-18",
     "text": "Added frontier effort levels (Fable 5.2, Opus 5.5, GPT-6 Astra, Gemini 4 Carbon), local reasoning modes (estimated), effort mapping and MoE/dense filter."
@@ -125,22 +141,22 @@
    "open": false,
    "contextK": 1000,
    "aaIndex": 65,
-   "price": "$16 blended",
+   "price": "$8 / $40",
    "vision": true,
    "scores": {
-    "overall": 93.84,
-    "agentic": 91,
-    "coding": 89,
-    "reasoning": 91,
-    "multimodal": 90,
-    "knowledge": 99,
-    "math": 94
+    "overall": 93.0,
+    "agentic": 93,
+    "coding": 92,
+    "reasoning": 93,
+    "multimodal": 85,
+    "knowledge": 92,
+    "math": 87
    },
    "sources": [
     "https://benchlm.ai/leaderboard",
     "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "version": "5.2",
    "efforts": {
     "max": 64.6,
@@ -288,6 +304,31 @@
    }
   },
   {
+   "id": "claude-opus-5-6",
+   "kind": "frontier",
+   "name": "Claude Opus 5.6",
+   "vendor": "Anthropic",
+   "family": "Claude Opus",
+   "version": "5.6",
+   "tier": "flagship",
+   "open": false,
+   "contextK": 1000,
+   "price": "$4 / $20",
+   "vision": true,
+   "scores": {
+    "overall": 83.9
+   },
+   "released": "2026-12-21",
+   "added": "2026-12-21",
+   "sources": [
+    "https://benchlm.ai/models/claude-opus-5-6",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30",
+   "scoreEstimate": true,
+   "notes": "Unranked on BenchLM; overall is BenchLM's launch estimate, not a measured score. Capabilities estimated from it."
+  },
+  {
    "id": "claude-sonnet-4-6",
    "kind": "frontier",
    "name": "Claude Sonnet 4.6",
@@ -366,6 +407,31 @@
    "version": "5.5"
   },
   {
+   "id": "claude-sonnet-5-6",
+   "kind": "frontier",
+   "name": "Claude Sonnet 5.6",
+   "vendor": "Anthropic",
+   "family": "Claude Sonnet",
+   "version": "5.6",
+   "tier": "mid",
+   "open": false,
+   "contextK": 1000,
+   "price": "$2 / $10",
+   "vision": true,
+   "scores": {
+    "overall": 78.2
+   },
+   "released": "2026-12-21",
+   "added": "2026-12-21",
+   "sources": [
+    "https://benchlm.ai/models/claude-sonnet-5-6",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30",
+   "scoreEstimate": true,
+   "notes": "Unranked on BenchLM; overall is BenchLM's launch estimate, not a measured score."
+  },
+  {
    "id": "gpt-5-5",
    "kind": "frontier",
    "name": "GPT-5.5",
@@ -390,6 +456,71 @@
    "updated": "2026-11-17",
    "family": "GPT Astra",
    "version": "5.5"
+  },
+  {
+   "id": "gpt-6-2-astra",
+   "kind": "frontier",
+   "name": "GPT-6.2 Astra",
+   "vendor": "OpenAI",
+   "family": "GPT Astra",
+   "version": "6.2",
+   "tier": "flagship",
+   "open": false,
+   "contextK": 1050,
+   "vision": true,
+   "scores": {
+    "overall": 91.2,
+    "agentic": 93,
+    "coding": 89,
+    "reasoning": 93,
+    "multimodal": 89,
+    "knowledge": 86,
+    "math": 83
+   },
+   "released": "2026-11-17",
+   "added": "2026-11-17",
+   "sources": [
+    "https://benchlm.ai/models/gpt-6-2-astra",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
+  },
+  {
+   "id": "gpt-6-3-astra",
+   "kind": "frontier",
+   "name": "GPT-6.3 Astra",
+   "vendor": "OpenAI",
+   "family": "GPT Astra",
+   "version": "6.3",
+   "tier": "flagship",
+   "open": false,
+   "contextK": 1050,
+   "price": "$8 / $40",
+   "vision": true,
+   "scores": {
+    "overall": 95.4,
+    "agentic": 95.4,
+    "coding": 96.3,
+    "reasoning": 94.8,
+    "multimodal": 93.6,
+    "knowledge": 88.9,
+    "math": 90.0
+   },
+   "released": "2026-12-11",
+   "added": "2026-12-11",
+   "sources": [
+    "https://benchlm.ai/models/gpt-6-3-astra",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30",
+   "efforts": {
+    "max": 95.8,
+    "xhigh": 94.2,
+    "high": 93.3,
+    "medium": 89.6,
+    "low": 86.3
+   },
+   "effortSource": "ARC-AGI-2 per effort (publisher-reported, via BenchLM)"
   },
   {
    "id": "gpt-6-astra",
@@ -479,6 +610,34 @@
    ],
    "updated": "2026-11-17",
    "version": "6.1"
+  },
+  {
+   "id": "gpt-6-2-sol",
+   "kind": "frontier",
+   "name": "GPT-6.2 Sol",
+   "vendor": "OpenAI",
+   "family": "GPT Sol",
+   "version": "6.2",
+   "tier": "mid",
+   "open": false,
+   "contextK": 1050,
+   "vision": true,
+   "scores": {
+    "overall": 85.3,
+    "agentic": 88,
+    "coding": 82,
+    "reasoning": 89,
+    "multimodal": 88,
+    "knowledge": 82,
+    "math": 80
+   },
+   "released": "2026-11-17",
+   "added": "2026-11-17",
+   "sources": [
+    "https://benchlm.ai/models/gpt-6-2-sol",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
   },
   {
    "id": "gpt-6-sol",
@@ -583,7 +742,9 @@
     "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5"
    ],
    "updated": "2026-11-17",
-   "version": "4"
+   "notes": "Since 15 Dec 2026 Google routes Argon requests to Gemini 4 Carbon.",
+   "version": "4",
+   "status": "retired"
   },
   {
    "id": "gemini-4-carbon",
@@ -598,17 +759,19 @@
    "price": "$4 blended",
    "vision": true,
    "scores": {
-    "overall": 89.56,
-    "agentic": 87,
-    "coding": 85,
-    "reasoning": 85,
-    "math": 93
+    "overall": 89.3,
+    "agentic": 89,
+    "coding": 92,
+    "reasoning": 90,
+    "multimodal": 81,
+    "knowledge": 84,
+    "math": 81
    },
    "sources": [
     "https://benchlm.ai/leaderboard",
     "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "version": "4",
    "efforts": {
     "high": 60,
@@ -643,6 +806,36 @@
    "version": "3.7"
   },
   {
+   "id": "gemini-helium",
+   "kind": "frontier",
+   "name": "Gemini Helium",
+   "vendor": "Google",
+   "family": "Gemini Helium",
+   "version": "1",
+   "tier": "mid",
+   "open": false,
+   "contextK": 1000,
+   "price": "$1.50 / $7.50",
+   "vision": true,
+   "scores": {
+    "overall": 85.4,
+    "agentic": 85.0,
+    "coding": 82.9,
+    "reasoning": 90.6,
+    "multimodal": 81.7,
+    "knowledge": 82.0,
+    "math": 78.1
+   },
+   "released": "2026-12-18",
+   "added": "2026-12-18",
+   "sources": [
+    "https://benchlm.ai/models/gemini-helium",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30",
+   "notes": "Successor to Gemini 4 Hydrogen. Five effort levels (minimal to xhigh); only coding-agent results per effort are published."
+  },
+  {
    "id": "gemini-4-hydrogen",
    "kind": "frontier",
    "name": "Gemini 4 Hydrogen",
@@ -665,7 +858,37 @@
     "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5"
    ],
    "updated": "2026-11-17",
-   "version": "4"
+   "notes": "Replaced by Gemini Helium in the Gemini app on 18 Dec 2026.",
+   "version": "4",
+   "status": "replaced"
+  },
+  {
+   "id": "gemini-4-neon",
+   "kind": "frontier",
+   "name": "Gemini 4 Neon",
+   "vendor": "Google",
+   "family": "Gemini Neon",
+   "version": "4",
+   "tier": "flagship",
+   "open": false,
+   "contextK": 1000,
+   "vision": true,
+   "scores": {
+    "overall": 92.7,
+    "agentic": 92,
+    "coding": 93,
+    "reasoning": 94,
+    "multimodal": 79,
+    "knowledge": 89,
+    "math": 85
+   },
+   "released": "2026-11-18",
+   "added": "2026-11-18",
+   "sources": [
+    "https://benchlm.ai/models/gemini-4-neon",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
   },
   {
    "id": "grok-4-6",
@@ -706,19 +929,47 @@
    "price": "$3 blended",
    "vision": true,
    "scores": {
-    "agentic": 74.1,
-    "coding": 65.8,
-    "reasoning": 57.1,
-    "knowledge": 64.8,
-    "math": 54.4
+    "agentic": 73.7,
+    "coding": 66.2,
+    "reasoning": 56.2,
+    "knowledge": 64.7,
+    "math": 53.5
    },
    "released": "2026-09-21",
    "sources": [
     "https://benchlm.ai/leaderboard",
     "https://www.benchleader.com/benchmarks/aa_intelligence_index_v5"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "version": "4.7"
+  },
+  {
+   "id": "muse-ember-1-1",
+   "kind": "frontier",
+   "name": "Muse Ember 1.1",
+   "vendor": "Meta",
+   "family": "Muse Ember",
+   "version": "1.1",
+   "tier": "small",
+   "open": false,
+   "contextK": 1000,
+   "price": "$0.07 / $0.35",
+   "vision": true,
+   "scores": {
+    "overall": 68.2,
+    "agentic": 70.6,
+    "coding": 68.7,
+    "reasoning": 64.1,
+    "multimodal": 67.4,
+    "math": 67.1
+   },
+   "released": "2026-12-08",
+   "added": "2026-12-08",
+   "sources": [
+    "https://benchlm.ai/models/muse-ember-1-1",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
   },
   {
    "id": "nemotron-3-ultra",
@@ -946,6 +1197,45 @@
    ]
   },
   {
+   "id": "inkling-2-mini",
+   "kind": "local",
+   "name": "Inkling 2 Mini",
+   "vendor": "Thinking Machines",
+   "family": "Inkling Mini",
+   "version": "2",
+   "open": true,
+   "paramsTotal": 26.4,
+   "paramsActive": 5.4,
+   "contextK": 512,
+   "vision": false,
+   "scores": {
+    "overall": 56.2
+   },
+   "released": "2026-12-11",
+   "added": "2026-12-11",
+   "spark": {
+    "fit": "native",
+    "quant": "4-bit (est.)",
+    "memGB": 23,
+    "tps": {
+     "decode": 55
+    },
+    "tpsSource": "estimated",
+    "runtime": "vLLM"
+   },
+   "bestFor": "Compact MoE close to Qwen3.8 27B quality at higher speed",
+   "deploy": {
+    "hf": "thinkingmachines/Inkling-2-Mini",
+    "verified": []
+   },
+   "playbooks": [],
+   "sources": [
+    "https://benchlm.ai/best/open-source",
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
+  },
+  {
    "id": "mistral-small-4",
    "kind": "local",
    "name": "Mistral Small 4",
@@ -1105,7 +1395,7 @@
    "contextK": 262,
    "vision": true,
    "scores": {
-    "overall": 47.98,
+    "overall": 42.9,
     "agentic": 28.3,
     "coding": 34.6,
     "reasoning": 31.4,
@@ -1130,7 +1420,7 @@
     "https://gpuwerk.com/dgx-spark/guides/best-models-2026/",
     "https://openclawdc.com/blog/best-models-dgx-spark/"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "family": "Qwen 27B dense",
    "version": "3.6",
    "deploy": {
@@ -1150,7 +1440,7 @@
    "contextK": 262,
    "vision": true,
    "scores": {
-    "overall": 54.04,
+    "overall": 53.3,
     "agentic": 61.8,
     "coding": 45.8,
     "multimodal": 60.5,
@@ -1174,7 +1464,7 @@
     "https://gpuwerk.com/dgx-spark/guides/best-models-2026/",
     "https://openclawdc.com/blog/best-models-dgx-spark/"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "family": "Qwen 27B dense",
    "version": "3.8",
    "deploy": {
@@ -1283,6 +1573,59 @@
      "url": "https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/open-webui/README.md"
     }
    ]
+  },
+  {
+   "id": "qwen4-35b-a3b",
+   "kind": "local",
+   "name": "Qwen4-35B-A3B",
+   "vendor": "Alibaba",
+   "family": "Qwen 35B-A3B MoE",
+   "version": "4",
+   "open": true,
+   "paramsTotal": 35,
+   "paramsActive": 3,
+   "contextK": 1000,
+   "vision": true,
+   "scores": {
+    "overall": 58.3
+   },
+   "aaIndex": 25,
+   "released": "2026-12-03",
+   "added": "2026-12-03",
+   "spark": {
+    "fit": "native",
+    "quant": "Q4_K_M + MTP",
+    "memGB": 37,
+    "tps": {
+     "decode": 64.4
+    },
+    "tpsSource": "measured",
+    "runtime": "llama.cpp / vLLM"
+   },
+   "bestFor": "New best small MoE: fast agent driver with 1M context (38 tok/s on vLLM FP8)",
+   "notes": "Adds a 20B n-gram lookup table (BenchLM lists 57B total). Speed: llama.cpp Q4 + MTP, 1 user.",
+   "deploy": {
+    "ollama": "qwen4:35b-a3b",
+    "ollamaMin": "0.40.21",
+    "gguf": "ggml-org/Qwen4-35B-A3B-GGUF-old:Q4_K_M",
+    "hf": "Qwen/Qwen4-35B-A3B-FP8",
+    "vllmArgs": "--reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice",
+    "mlx": "mlx-community/Qwen4-35B-A3B-4bit",
+    "verified": [
+     "ollama",
+     "gguf",
+     "hf"
+    ]
+   },
+   "playbooks": [],
+   "sources": [
+    "https://benchlm.ai/best/open-source",
+    "https://gpuwerk.com/blog/open-weight-llm-releases-december-2026/",
+    "https://gpuwerk.com/dgx-spark/guides/best-models-2026/",
+    "https://ollama.com/library/qwen4:35b-a3b",
+    "https://computingforgeeks.com/run-qwen4-35b-a3b-locally/"
+   ],
+   "updated": "2026-12-30"
   },
   {
    "id": "qwen3-8-flash-next",
@@ -1428,7 +1771,7 @@
    "contextK": 128,
    "vision": false,
    "scores": {
-    "overall": 36.81
+    "overall": 30.8
    },
    "spark": {
     "fit": "native",
@@ -1446,7 +1789,7 @@
     "https://benchlm.ai/best/open-source",
     "https://pyshine.com/Best-DGX-Spark-For-Local-AI-2026-Deep-Research/"
    ],
-   "updated": "2026-11-17",
+   "updated": "2026-12-30",
    "family": "gpt-oss-20b",
    "version": "1",
    "deploy": {
@@ -1455,7 +1798,8 @@
     "verified": [
      "hf",
      "ollama"
-    ]
+    ],
+    "gguf": "ggml-org/gpt-oss-20b-GGUF"
    },
    "playbooks": [
     {
@@ -1509,6 +1853,40 @@
    "playbooks": []
   },
   {
+   "id": "ling-3-2-air",
+   "kind": "pending",
+   "name": "Ling 3.2 Air",
+   "vendor": "inclusionAI",
+   "family": "Ling Air",
+   "version": "3.2",
+   "open": true,
+   "paramsTotal": 124,
+   "paramsActive": 5.5,
+   "released": "2026-11-23",
+   "added": "2026-11-23",
+   "spark": {
+    "fit": "native",
+    "quant": "4-bit (est.)",
+    "memGB": 76,
+    "tps": {
+     "decode": 50
+    },
+    "tpsSource": "estimated",
+    "runtime": "vLLM / llama.cpp"
+   },
+   "deploy": {
+    "hf": "inclusionAI/Ling-3.2-air",
+    "verified": []
+   },
+   "playbooks": [],
+   "bestFor": "MIT; 262K context (1M with YaRN)",
+   "scores": {},
+   "sources": [
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
+  },
+  {
    "id": "llama-3-3-70b",
    "kind": "pending",
    "name": "Llama 3.3 70B Instruct",
@@ -1556,6 +1934,108 @@
      "url": "https://github.com/NVIDIA/dgx-spark-playbooks/blob/main/nvidia/trt-llm/README.md"
     }
    ]
+  },
+  {
+   "id": "mistral-5-nano",
+   "kind": "pending",
+   "name": "Mistral 5 Nano (preview)",
+   "vendor": "Mistral",
+   "family": "Mistral Nano",
+   "version": "5",
+   "open": true,
+   "paramsTotal": 95.2,
+   "paramsActive": 6.7,
+   "released": "2026-12-17",
+   "added": "2026-12-17",
+   "spark": {
+    "fit": "native",
+    "quant": "4-bit (est.)",
+    "memGB": 60,
+    "tps": {
+     "decode": 44
+    },
+    "tpsSource": "estimated",
+    "runtime": "vLLM / llama.cpp"
+   },
+   "deploy": {
+    "hf": "mistralai/Mistral-5-Nano",
+    "verified": []
+   },
+   "playbooks": [],
+   "bestFor": "1M context, open weights; only one benchmark published so far",
+   "scores": {},
+   "sources": [
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
+  },
+  {
+   "id": "muse-glimmer-1-5",
+   "kind": "pending",
+   "name": "Muse Glimmer 1.5 30B",
+   "vendor": "Meta",
+   "family": "Muse Glimmer",
+   "version": "1.5",
+   "open": true,
+   "paramsTotal": 30,
+   "paramsActive": 30,
+   "released": "2026-12-18",
+   "added": "2026-12-18",
+   "spark": {
+    "fit": "native",
+    "quant": "NVFP4 (est.)",
+    "memGB": 22,
+    "tps": {
+     "decode": 28
+    },
+    "tpsSource": "estimated",
+    "runtime": "vLLM / llama.cpp"
+   },
+   "deploy": {
+    "hf": "meta/Muse-Glimmer-1.5-30B",
+    "verified": []
+   },
+   "playbooks": [],
+   "bestFor": "Apache-2.0; local agents, coding and tool use",
+   "scores": {},
+   "sources": [
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
+  },
+  {
+   "id": "nemotron-labs-cascade-3",
+   "kind": "pending",
+   "name": "Nemotron-Labs Cascade-3 30B-A3B",
+   "vendor": "NVIDIA",
+   "family": "Nemotron Cascade",
+   "version": "3",
+   "open": true,
+   "paramsTotal": 30,
+   "paramsActive": 3,
+   "released": "2026-12-18",
+   "added": "2026-12-18",
+   "spark": {
+    "fit": "native",
+    "quant": "NVFP4 (est.)",
+    "memGB": 22,
+    "tps": {
+     "decode": 70
+    },
+    "tpsSource": "estimated",
+    "runtime": "vLLM / llama.cpp"
+   },
+   "deploy": {
+    "hf": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "verified": []
+   },
+   "playbooks": [],
+   "bestFor": "OpenMDW-1.1; NVIDIA research MoE",
+   "scores": {},
+   "sources": [
+    "https://beevr.ai/blog/ai-model-releases-december-2026"
+   ],
+   "updated": "2026-12-30"
   },
   {
    "id": "nemotron-3-nano-30b",

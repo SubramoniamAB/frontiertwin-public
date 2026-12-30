@@ -8,6 +8,8 @@ Developer: Subramoniam AB (SAB)
   python3 ft.py refresh               Rebuild data from models.json + overrides.json
   python3 ft.py refresh --catalog URL Merge a newer catalog (URL or file), then rebuild
   python3 ft.py refresh --discover    Also add new open models from Hugging Face that fit one Spark
+  python3 ft.py refresh --auto        Run every enabled source (as the automatic updater does)
+  python3 ft.py sources               Show automatic-update sources and when they last ran
   python3 ft.py add FILE.json         Add / replace models (kept across upgrades)
   python3 ft.py check-update          Compare with the release manifest in config.json
   python3 ft.py upgrade --from ZIP|URL  Install a new app release (backs up first, keeps your data)
@@ -30,7 +32,12 @@ import http.server
 import io
 import json
 import os
+import re
+import platform
 import shutil
+import subprocess
+import uuid
+from collections import deque
 import socket
 import socketserver
 import sys
@@ -69,8 +76,38 @@ DEFAULT_CONFIG = {
     "discover_limit": 60,
     "discover_max_age_days": 120,
     "allow_web_refresh": True,       # header refresh button may rebuild data
-    "web_refresh_discover": False,   # button also queries Hugging Face (slower)
+    "web_refresh_discover": False,   # legacy; the button now runs the enabled sources
+    "auto_refresh_hours": 24,        # 0 = off; server re-checks for new models on this interval
+    "sources": {
+        "openrouter": True,            # new frontier releases (no key needed)
+        "huggingface": True,           # new open models that fit one Spark (no key needed)
+        "artificial_analysis": False,  # scores via free API key (aa_api_key)
+    },
+    "aa_api_key": "",
+    "allow_install": True,           # Install tab may run downloads on this computer
+    "allow_remote_install": False,   # also from browsers on other machines (default: localhost only)
 }
+# ---- one-click install ----
+SAFE_ARG = re.compile(r"^[A-Za-z0-9._/:+@-]{1,200}$")   # model handles go into argv, never a shell
+IMG_VLLM_SPARK = "nvcr.io/nvidia/vllm:26.10-py3"
+IMG_VLLM_X86 = "vllm/vllm-openai:v0.33.0"
+SPARK_GPU_UTIL = "0.7"
+X86_GPU_UTIL = "0.9"
+INSTALL_CTX = 32768
+LLAMA_PORT, VLLM_PORT = "30000", "8000"
+JOB_LOG_LINES = 4000
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+READY_MARKS = ("server is listening", "HTTP server listening", "Application startup complete", "success")
+OPENROUTER_API = "https://openrouter.ai/api/v1/models"
+AA_API = "https://artificialanalysis.ai/api/v2/data/llms/models"
+# OpenRouter provider prefix -> vendor shown in the app (closed frontier vendors only)
+FRONTIER_PROVIDERS = {"anthropic": "Anthropic", "openai": "OpenAI", "google": "Google", "x-ai": "xAI",
+                      "meta": "Meta", "amazon": "Amazon", "mistralai": "Mistral", "nvidia": "NVIDIA"}
+OPEN_NAME_HINTS = ("gpt-oss", "gemma", "llama", "nemotron-nano", "-oss", "mistral-small", "ministral", "devstral")
+FIT_MIN_POINTS = 4               # models with both BenchLM and AA scores needed to convert AA -> BenchLM
+SECONDS_PER_HOUR = 3600
+AUTO_STATE = {"last": None, "next": None, "result": None, "running": False}
 REFRESH_LOCK = threading.Lock()
 MIN_PORT = 1024                 # below this needs admin/root
 MAX_PORT = 65535
@@ -157,6 +194,7 @@ def merge_models(data, incoming, source, force=False):
         if not isinstance(m, dict) or not m.get("id") or not m.get("name"):
             continue
         if m["id"] not in by_id:
+            m.setdefault("added", today())
             data["models"].append(m)
             added.append(m["name"])
             continue
@@ -213,6 +251,179 @@ def discover_hf(data, cfg):
 
 
 # ---------- commands ----------
+def refresh_args(**kw):
+    base = dict(catalog=None, discover=False, auto=False, openrouter=False, aa=False)
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def norm(name):
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def split_family(name):
+    """'Claude Opus 5.6' -> ('Claude Opus', '5.6'); 'GPT-6.3 Astra' -> ('GPT Astra', '6.3')."""
+    m = re.search(r"(\d+(?:\.\d+)*)", name)
+    if not m:
+        return name.strip(), today()
+    fam = (name[:m.start()] + name[m.end():]).replace("-", " ")
+    return re.sub(r"\s+", " ", fam).strip(), m.group(1)
+
+
+def discover_openrouter(data, cfg):
+    """New frontier releases from OpenRouter's public model list (no key). Added with no score."""
+    try:
+        items = json.loads(fetch_bytes(OPENROUTER_API)).get("data", [])
+    except Exception as e:
+        print(f"  openrouter: not reachable ({e}); skipped")
+        return []
+    have = {norm(m.get("name")) for m in data["models"]}
+    cutoff = dt.datetime.now().timestamp() - int(cfg["discover_max_age_days"]) * 86400
+    found = []
+    for it in items:
+        mid = str(it.get("id", ""))
+        prov = mid.split("/")[0]
+        if prov not in FRONTIER_PROVIDERS or ":" in mid:
+            continue
+        if any(h in mid.lower() for h in OPEN_NAME_HINTS):
+            continue
+        if (it.get("created") or 0) < cutoff:
+            continue
+        name = str(it.get("name", "")).split(": ", 1)[-1].strip()
+        if not name or norm(name) in have:
+            continue
+        fam, ver = split_family(name)
+        pr = it.get("pricing") or {}
+        try:
+            price = f"${float(pr.get('prompt', 0)) * 1e6:.2f} / ${float(pr.get('completion', 0)) * 1e6:.2f}"
+        except (TypeError, ValueError):
+            price = None
+        mods = (it.get("architecture") or {}).get("input_modalities") or []
+        created = dt.date.fromtimestamp(it.get("created")).isoformat() if it.get("created") else today()
+        found.append({
+            "id": "or-" + re.sub(r"[^a-z0-9]+", "-", mid.split("/")[-1].lower()).strip("-"),
+            "kind": "frontier", "name": name, "vendor": FRONTIER_PROVIDERS[prov], "family": fam, "version": ver,
+            "open": False, "contextK": round((it.get("context_length") or 0) / 1000) or None,
+            "price": price, "vision": "image" in mods, "scores": {}, "released": created,
+            "notes": "Discovered on OpenRouter; awaiting benchmark scores.",
+            "sources": ["https://openrouter.ai/" + mid], "updated": today(),
+        })
+        have.add(norm(name))
+    return found
+
+
+def aa_fit(data):
+    """Least-squares line BenchLM overall = a * AA index + b, from models that have both."""
+    pts = [(m["aaIndex"], m["scores"]["overall"]) for m in data["models"]
+           if m.get("aaIndex") is not None and (m.get("scores") or {}).get("overall") is not None and not m.get("scoreEstimate")]
+    if len(pts) < FIT_MIN_POINTS:
+        return None
+    n = len(pts)
+    mx = sum(x for x, _ in pts) / n
+    my = sum(y for _, y in pts) / n
+    var = sum((x - mx) ** 2 for x, _ in pts)
+    if not var:
+        return None
+    a = sum((x - mx) * (y - my) for x, y in pts) / var
+    return a, my - a * mx
+
+
+def apply_aa_scores(data, cfg):
+    """Fill AA index for catalog models; give unscored models an estimated overall score."""
+    key = cfg.get("aa_api_key")
+    if not key:
+        print("  artificial analysis: no aa_api_key in config.json; skipped")
+        return 0
+    try:
+        req = urllib.request.Request(AA_API, headers={"x-api-key": key, "User-Agent": "FrontierTwin/" + app_version()})
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as r:
+            rows = json.loads(r.read()).get("data", [])
+    except Exception as e:
+        print(f"  artificial analysis: not reachable ({e}); skipped")
+        return 0
+    by_name = {}
+    for r in rows:
+        ev = r.get("evaluations") or {}
+        idx = ev.get("artificial_analysis_intelligence_index")
+        if idx is not None:
+            by_name[norm(r.get("name"))] = idx
+            by_name.setdefault(norm(r.get("slug")), idx)
+    changed = 0
+    for m in data["models"]:
+        idx = by_name.get(norm(m.get("name"))) or by_name.get(norm(m.get("id")))
+        if idx is None or m.get("aaIndex") == idx:
+            continue
+        m["aaIndex"] = idx
+        m["updated"] = today()
+        changed += 1
+    fit = aa_fit(data)
+    if not fit:
+        return changed
+    a, b = fit
+    for m in data["models"]:
+        sc = m.get("scores") or {}
+        if m.get("aaIndex") is None or (sc.get("overall") is not None and not m.get("scoreEstimate")):
+            continue
+        est = round(a * m["aaIndex"] + b, 1)
+        if sc.get("overall") == est:
+            continue
+        m["scores"] = dict(sc, overall=est)
+        m["scoreEstimate"] = True
+        m["scoreSource"] = "AA Intelligence Index converted to BenchLM scale"
+        if m.get("kind") == "pending":
+            m["kind"] = "local"
+        log(data, f"Scored {m['name']}: overall {est} (estimated from AA index {m['aaIndex']})")
+        changed += 1
+    return changed
+
+
+def run_auto_refresh(trigger="timer", buf=None):
+    """Runs every enabled source; used by the scheduler and the page's refresh button."""
+    AUTO_STATE["running"] = True
+    try:
+        out = buf or io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cmd_refresh(refresh_args(auto=True))
+        lines = [ln.strip() for ln in out.getvalue().splitlines() if ln.strip()]
+        AUTO_STATE["result"] = lines[-1] if lines else "Refreshed."
+    except SystemExit as e:
+        AUTO_STATE["result"] = f"Refresh failed: {e}"
+    finally:
+        AUTO_STATE["last"] = dt.datetime.now().isoformat(timespec="minutes")
+        AUTO_STATE["running"] = False
+        schedule_next()
+    if trigger == "timer":
+        print(f"[auto] {AUTO_STATE['last']}: {AUTO_STATE['result']}")
+
+
+def schedule_next():
+    h = float(config().get("auto_refresh_hours") or 0)
+    AUTO_STATE["next"] = (dt.datetime.now() + dt.timedelta(hours=h)).isoformat(timespec="minutes") if h else None
+
+
+def auto_loop():
+    # Wakes every minute; runs when the scheduled time has passed
+    schedule_next()
+    while True:
+        time.sleep(60)
+        nxt = AUTO_STATE.get("next")
+        if not nxt or AUTO_STATE["running"]:
+            continue
+        if dt.datetime.now().isoformat(timespec="minutes") >= nxt:
+            run_auto_refresh()
+
+
+def cmd_sources(args):
+    cfg = config()
+    h = cfg.get("auto_refresh_hours")
+    print(f"Automatic updates: {'every ' + format(h, 'g') + ' h (while ft.py serve runs)' if h else 'off'}")
+    for k, v in (cfg.get("sources") or {}).items():
+        extra = " (key set)" if k == "artificial_analysis" and cfg.get("aa_api_key") else (" (needs aa_api_key)" if k == "artificial_analysis" else "")
+        print(f"  {k:20s} {'on ' if v else 'off'}{extra}")
+    meta = (load_json(MODELS_JSON, {}) or {}).get("meta", {})
+    print(f"Data last refreshed: {meta.get('lastRefreshed', '-')}")
+
+
 def cmd_refresh(args):
     cfg = config()
     data = load_catalog()
@@ -229,9 +440,17 @@ def cmd_refresh(args):
                     data["meta"]["changelog"].insert(0, c)
         except Exception as e:
             print(f"  catalog: could not load {catalog} ({e}); skipped")
-    if args.discover:
+    src = cfg.get("sources") or {}
+    auto = getattr(args, "auto", False)
+    if getattr(args, "openrouter", False) or (auto and src.get("openrouter")):
+        a, _ = merge_models(data, discover_openrouter(data, cfg), "OpenRouter")
+        print(f"  openrouter: {len(a)} new frontier models")
+    if args.discover or (auto and src.get("huggingface")):
         a, _ = merge_models(data, discover_hf(data, cfg), "Hugging Face discovery")
-        print(f"  discover: {len(a)} new Spark-sized models")
+        print(f"  huggingface: {len(a)} new Spark-sized models")
+    if getattr(args, "aa", False) or (auto and src.get("artificial_analysis")):
+        n = apply_aa_scores(data, cfg)
+        print(f"  artificial analysis: {n} models scored or updated")
     ov = load_json(OVERRIDES_JSON, {}) or {}
     if ov.get("models"):
         a, u = merge_models(data, ov["models"], "overrides.json", force=True)
@@ -260,7 +479,7 @@ def cmd_add(args):
             ov["models"].append(m)
     write_atomic(OVERRIDES_JSON, json.dumps(ov, indent=1, ensure_ascii=False))
     print(f"Saved {len(items)} model(s) to data/overrides.json")
-    cmd_refresh(argparse.Namespace(catalog=None, discover=False))
+    cmd_refresh(refresh_args())
 
 
 def backup():
@@ -314,7 +533,7 @@ def cmd_upgrade(args):
     print(f"Backed up {cur} to {os.path.relpath(path, APP_DIR)}")
     new = install_zip(blob, keep_newer_data=not args.replace_data)
     # New app code may change the schema: merge the newer catalog and re-apply overrides
-    cmd_refresh(argparse.Namespace(catalog=None, discover=False))
+    cmd_refresh(refresh_args())
     print(f"Upgraded {cur} -> {new}. Restart 'ft.py serve' (or the service/container) to load new server code.")
 
 
@@ -350,7 +569,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/api/version":
             meta = (load_json(MODELS_JSON, {}) or {}).get("meta", {})
-            body = json.dumps({"version": app_version(), "dataAsOf": meta.get("lastRefreshed")}).encode()
+            cfg = config()
+            body = json.dumps({"version": app_version(), "dataAsOf": meta.get("lastRefreshed"),
+                               "auto": {"hours": cfg.get("auto_refresh_hours"), "sources": cfg.get("sources"),
+                                        "aaKeySet": bool(cfg.get("aa_api_key")), **{k: v for k, v in AUTO_STATE.items() if k != "running"}}}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -358,6 +580,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         route = self.path.split("?")[0]
+        if route == "/api/system":
+            self._json(200, system_info(self.client_address[0]))
+            return
+        if route.startswith("/api/jobs/"):
+            job = JOBS.get(route.split("/")[3])
+            if not job:
+                self._json(404, {"ok": False, "message": "No such job."})
+                return
+            try:
+                since = int(self._query("since") or 0)
+            except ValueError:
+                since = 0
+            self._json(200, job_view(job, since))
+            return
         if route == "/api/settings":
             self._json(200, {"host": HUB.host, "port": HUB.port, "configPort": int(config()["port"])})
             return
@@ -380,6 +616,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if route == "/api/port":
             self._post_port()
             return
+        if route == "/api/autoupdate":
+            self._post_autoupdate()
+            return
+        if route == "/api/install":
+            self._post_install()
+            return
+        if route == "/api/install-batch":
+            self._post_install_batch()
+            return
+        if route.startswith("/api/jobs/") and route.endswith("/stop"):
+            job = JOBS.get(route.split("/")[3])
+            if job and job["proc"] and job["proc"].poll() is None:
+                job["stopped"] = True
+                job["proc"].terminate()
+            self._json(200, {"ok": True})
+            return
         # Manual refresh from the page's header button
         if route != "/api/refresh":
             self.send_error(404)
@@ -394,7 +646,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                cmd_refresh(argparse.Namespace(catalog=None, discover=bool(cfg.get("web_refresh_discover"))))
+                run_auto_refresh(trigger="button", buf=buf)
             lines = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
             self._json(200, {"ok": True, "message": lines[-1] if lines else "Refreshed.", "log": lines})
         except SystemExit as e:
@@ -430,6 +682,71 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self._json(200, {"ok": True, "port": port,
                          "message": f"Now running on port {port}. Saved to config.json for the next start."})
 
+    def _post_install(self):
+        ok, why = install_allowed(self.client_address[0])
+        if not ok:
+            self._json(403, {"ok": False, "message": why})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            self._json(400, {"ok": False, "message": "Invalid request."})
+            return
+        plan, err = install_plan(str(body.get("model", "")), str(body.get("runtime", "")))
+        if err:
+            self._json(400, {"ok": False, "message": err})
+            return
+        token = body.get("hfToken") if isinstance(body.get("hfToken"), str) else ""
+        job = start_job(plan, token.strip())
+        self._json(200, {"ok": True, "job": job["id"]})
+
+    def _post_install_batch(self):
+        ok, why = install_allowed(self.client_address[0])
+        if not ok:
+            self._json(403, {"ok": False, "message": why})
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            self._json(400, {"ok": False, "message": "Invalid request."})
+            return
+        items = body.get("items") if isinstance(body.get("items"), list) else []
+        plan, err = batch_plan(items[:BATCH_MAX])
+        if err:
+            self._json(400, {"ok": False, "message": err})
+            return
+        job = start_job(plan, "")
+        self._json(200, {"ok": True, "job": job["id"]})
+
+    def _post_autoupdate(self):
+        # Settings dialog: interval, sources, optional AA key
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            self._json(400, {"ok": False, "message": "Invalid request."})
+            return
+        cfg = load_json(CONFIG_JSON, {}) or {}
+        hours = body.get("hours")
+        if hours is not None:
+            try:
+                cfg["auto_refresh_hours"] = max(0, float(hours))
+            except (TypeError, ValueError):
+                self._json(400, {"ok": False, "message": "Interval must be a number of hours."})
+                return
+        if isinstance(body.get("sources"), dict):
+            cur = dict(DEFAULT_CONFIG["sources"], **(cfg.get("sources") or {}))
+            cur.update({k: bool(v) for k, v in body["sources"].items() if k in DEFAULT_CONFIG["sources"]})
+            cfg["sources"] = cur
+        if isinstance(body.get("aa_api_key"), str) and body["aa_api_key"].strip():
+            cfg["aa_api_key"] = body["aa_api_key"].strip()
+        write_atomic(CONFIG_JSON, json.dumps(cfg, indent=2))
+        schedule_next()
+        h = config()["auto_refresh_hours"]
+        self._json(200, {"ok": True, "message": "Saved. " + (f"Next automatic check in {h:g} h." if h else "Automatic checks are off.")})
+
     def _json(self, code, obj):
         body = json.dumps(obj).encode()
         self.send_response(code)
@@ -441,6 +758,293 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, fmt, *a):
         if os.environ.get("FT_ACCESS_LOG"):
             super().log_message(fmt, *a)
+
+
+# ---------- one-click install ----------
+#
+#   page ──POST /api/install {model, runtime}──> install_plan() builds argv lists from the catalog
+#                                                 │ (never from the browser's text)
+#   page <──GET /api/jobs/<id>?since=n── log ──── start_job(): runs each step, streams output
+#
+def tool_version(cmd):
+    exe = shutil.which(cmd[0])
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe] + cmd[1:], capture_output=True, text=True, timeout=10)
+        line = (out.stdout or out.stderr).strip().splitlines()
+        return line[0][:60] if line else "installed"
+    except (OSError, subprocess.SubprocessError):
+        return "installed"
+
+
+def mem_gb():
+    try:
+        if sys.platform.startswith("linux"):
+            with open("/proc/meminfo") as f:
+                kb = int(f.readline().split()[1])
+            return round(kb / 1024 / 1024)
+        if sys.platform == "darwin":
+            out = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5)
+            return round(int(out.stdout.strip()) / 1024 ** 3)
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MS()
+            st.dwLength = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+            return round(st.ullTotalPhys / 1024 ** 3)
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError):
+        return None
+    return None
+
+
+def gpu_info():
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None, None
+    try:
+        out = subprocess.run([exe, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10)
+        first = out.stdout.strip().splitlines()[0].split(",")
+        name = first[0].strip()
+        try:
+            gmem = round(int(first[1].strip()) / 1024)
+        except (ValueError, IndexError):
+            gmem = None                       # GB10 reports unified memory as N/A
+        return name, gmem
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return None, None
+
+
+def is_local(addr):
+    return addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+
+def install_allowed(addr):
+    cfg = config()
+    if not cfg.get("allow_install", True):
+        return False, "One-click install is turned off (allow_install in config.json)."
+    if not is_local(addr) and not cfg.get("allow_remote_install"):
+        return False, "For safety, one-click install runs only from a browser on this computer (http://localhost). Set allow_remote_install to true in config.json to allow other machines."
+    return True, ""
+
+
+def system_info(addr):
+    gpu, gmem = gpu_info()
+    is_spark = bool(gpu and "GB10" in gpu) or os.path.exists("/etc/dgx-release")
+    if sys.platform == "darwin":
+        os_key, os_name = "mac", "macOS " + platform.mac_ver()[0]
+    elif os.name == "nt":
+        os_key, os_name = "win", "Windows " + platform.release()
+    else:
+        os_key = "spark" if is_spark else "linux"
+        os_name = "DGX OS" if is_spark else "Linux"
+    try:
+        free = round(shutil.disk_usage(os.path.expanduser("~")).free / 1024 ** 3)
+    except OSError:
+        free = None
+    ok, why = install_allowed(addr)
+    return {
+        "osKey": os_key, "osName": os_name, "arch": platform.machine(), "memGB": mem_gb(),
+        "gpu": gpu, "gpuMemGB": None if is_spark else gmem, "diskFreeGB": free,
+        "tools": {
+            "ollama": tool_version(["ollama", "--version"]),
+            "llama-server": tool_version(["llama-server", "--version"]),
+            "docker": tool_version(["docker", "--version"]),
+            "lms": tool_version(["lms", "version"]),
+            "mlx_lm": "installed" if shutil.which("mlx_lm.server") else None,
+        },
+        "installAllowed": ok, "installReason": why,
+    }
+
+
+def install_plan(model_id, runtime):
+    """Returns ({title, steps:[argv]}, error). Arguments come only from the catalog."""
+    data = load_json(MODELS_JSON, {}) or {}
+    m = next((x for x in data.get("models", []) if x.get("id") == model_id and x.get("kind") in ("local", "pending")), None)
+    if not m:
+        return None, "Unknown model."
+    d = m.get("deploy") or {}
+    gpu, _ = gpu_info()
+    spark = bool(gpu and "GB10" in gpu) or os.path.exists("/etc/dgx-release")
+    if runtime == "ollama":
+        tag = d.get("ollama") or ("hf.co/" + d["gguf"] if d.get("gguf") else None)
+        if not tag or not SAFE_ARG.match(tag):
+            return None, "No Ollama package for this model."
+        if not shutil.which("ollama"):
+            return None, "Ollama is not installed. Run the install step first."
+        return {"model": m["id"], "title": f"ollama pull {tag}", "steps": [["ollama", "pull", tag]],
+                "done": f"Downloaded. Run: ollama run {tag}"}, None
+    if runtime == "llamacpp":
+        g = d.get("gguf")
+        if not g or not SAFE_ARG.match(g):
+            return None, "No GGUF package for this model."
+        exe = shutil.which("llama-server")
+        if not exe:
+            return None, "llama.cpp (llama-server) is not installed. Run the install step first."
+        ctx = str(min((m.get("contextK") or 128) * 1024, INSTALL_CTX))
+        return {"model": m["id"], "title": f"llama-server -hf {g}", "serve": True,
+                "steps": [[exe, "-hf", g, "--host", "0.0.0.0", "--port", LLAMA_PORT, "-c", ctx, "-ngl", "999"]],
+                "done": f"Serving on http://localhost:{LLAMA_PORT} (stop it with the Stop button)."}, None
+    if runtime == "vllm":
+        hf = d.get("hf")
+        if not hf or not SAFE_ARG.match(hf):
+            return None, "No Hugging Face checkpoint for vLLM."
+        if os.name == "nt" or sys.platform == "darwin":
+            return None, "vLLM one-click install needs Linux or DGX OS with an NVIDIA GPU."
+        if not shutil.which("docker"):
+            return None, "Docker is not installed. Run the install step first."
+        img = d.get("image") if d.get("image") and SAFE_ARG.match(d["image"]) else (IMG_VLLM_SPARK if spark else IMG_VLLM_X86)
+        name = "ft-" + re.sub(r"[^a-z0-9-]", "-", m["id"])
+        length = str(min((m.get("contextK") or 128) * 1024, 131072))
+        serve = [] if img.startswith("vllm/vllm-openai") else ["vllm", "serve"]
+        extra = [a for a in str(d.get("vllmArgs", "")).split() if SAFE_ARG.match(a)]   # JSON-valued flags are skipped
+        cache = os.path.expanduser("~/.cache/huggingface")
+        return {"model": m["id"], "title": f"vLLM {hf}", "serve": True, "steps": [
+            ["docker", "pull", img],
+            ["docker", "rm", "-f", name],
+            ["docker", "run", "-d", "--name", name, "--gpus", "all", "--ipc=host", "-p", f"{VLLM_PORT}:{VLLM_PORT}",
+             "-e", "HF_TOKEN", "-v", f"{cache}:/root/.cache/huggingface", img] + serve +
+            [hf, "--max-model-len", length, "--gpu-memory-utilization", SPARK_GPU_UTIL if spark else X86_GPU_UTIL] + extra,
+            ["docker", "logs", "-f", name]],
+            "done": f"Serving on http://localhost:{VLLM_PORT}/v1 (container {name}; stop with: docker rm -f {name})."}, None
+    return None, "This runtime installs through its own app; follow the steps on the page."
+
+
+BATCH_MAX = 100
+QUANT_RE = re.compile(r"^[A-Za-z0-9_]{1,24}$")
+
+
+def batch_step(model_id, runtime, models):
+    """Download-only argv for one model, or (None, reason)."""
+    m = models.get(model_id)
+    if not m:
+        return None, "unknown model"
+    d = m.get("deploy") or {}
+    if runtime == "ollama":
+        tag = d.get("ollama") or ("hf.co/" + d["gguf"] if d.get("gguf") else None)
+        if not tag or not SAFE_ARG.match(tag):
+            return None, "no Ollama package"
+        if not shutil.which("ollama"):
+            return None, "Ollama not installed"
+        return ["ollama", "pull", tag], None
+    hf = shutil.which("hf")
+    if runtime in ("vllm", "mlx"):
+        repo = d.get("hf") if runtime == "vllm" else d.get("mlx")
+        if not repo or not SAFE_ARG.match(repo):
+            return None, "no Hugging Face package"
+        if not hf:
+            return None, "hf CLI not installed (pip install -U huggingface_hub)"
+        return [hf, "download", repo], None
+    if runtime == "llamacpp":
+        g = d.get("gguf") or ""
+        repo, _, quant = g.partition(":")
+        if not repo or not SAFE_ARG.match(repo):
+            return None, "no GGUF package"
+        if not hf:
+            return None, "hf CLI not installed (pip install -U huggingface_hub)"
+        argv = [hf, "download", repo]
+        if quant and QUANT_RE.match(quant):
+            argv += ["--include", f"*{quant}*"]
+        return argv, None
+    return None, "installs through its own app"
+
+
+def batch_plan(items):
+    data = load_json(MODELS_JSON, {}) or {}
+    models = {m.get("id"): m for m in data.get("models", []) if m.get("kind") in ("local", "pending", "frontier")}
+    steps, skipped = [], []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        argv, why = batch_step(str(it.get("model", "")), str(it.get("runtime", "")), models)
+        name = (models.get(it.get("model")) or {}).get("name", it.get("model"))
+        if argv:
+            steps.append(argv)
+        else:
+            skipped.append(f"{name}: {why}")
+    if not steps:
+        return None, "Nothing to download on this computer. " + "; ".join(skipped[:5])
+    return {"model": "batch", "title": f"batch download of {len(steps)} models", "steps": steps, "continue": True,
+            "skipped": skipped, "done": f"Finished {len(steps)} downloads" + (f"; skipped {len(skipped)}: " + "; ".join(skipped[:5]) if skipped else ".")}, None
+
+
+def _pump(job, proc):
+    # Splits on \r too, so progress bars show as separate lines
+    buf = ""
+    for chunk in iter(lambda: proc.stdout.read(256), ""):
+        buf += chunk
+        parts = re.split(r"[\r\n]", buf)
+        buf = parts.pop()
+        for line in parts:
+            if line.strip():
+                job["lines"].append(line.rstrip())
+                job["count"] += 1
+                if job["plan"].get("serve") and any(k.lower() in line.lower() for k in READY_MARKS):
+                    job["ready"] = True
+    if buf.strip():
+        job["lines"].append(buf.rstrip())
+        job["count"] += 1
+
+
+def _run_job(job, token):
+    env = dict(os.environ)
+    if token:
+        env["HF_TOKEN"] = token
+    plan = job["plan"]
+    for i, argv in enumerate(plan["steps"]):
+        if job.get("stopped"):
+            break
+        job["lines"].append("$ " + " ".join(argv))
+        job["count"] += 1
+        try:
+            proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                                    errors="replace", bufsize=1)
+        except OSError as e:
+            job["status"] = f"Failed to start {argv[0]}: {e}"
+            job["running"] = False
+            return
+        job["proc"] = proc
+        _pump(job, proc)
+        rc = proc.wait()
+        is_rm = argv[:3] == ["docker", "rm", "-f"]
+        if rc != 0 and not is_rm and not job.get("stopped"):
+            if plan.get("continue"):
+                job.setdefault("failed", []).append(" ".join(argv[1:3]))
+                job["lines"].append(f"! failed (exit {rc}); continuing with the next model")
+                job["count"] += 1
+                continue
+            job["status"] = f"Step failed (exit {rc}): {' '.join(argv[:3])} … See the log."
+            job["running"] = False
+            return
+    job["running"] = False
+    fails = job.get("failed") or []
+    job["status"] = "Stopped." if job.get("stopped") else plan["done"] + (f" {len(fails)} failed: " + ", ".join(fails[:5]) if fails else "")
+
+
+def start_job(plan, token):
+    jid = uuid.uuid4().hex[:12]
+    job = {"id": jid, "plan": plan, "lines": deque(maxlen=JOB_LOG_LINES), "count": 0, "running": True,
+           "status": "Running: " + plan["title"], "proc": None, "ready": False, "started": dt.datetime.now().isoformat(timespec="seconds")}
+    with JOBS_LOCK:
+        JOBS[jid] = job
+    threading.Thread(target=_run_job, args=(job, token), daemon=True).start()
+    return job
+
+
+def job_view(job, since):
+    lines = list(job["lines"])
+    first = job["count"] - len(lines)            # index of lines[0] in the full log
+    start = max(since - first, 0)
+    status = job["status"]
+    if job["running"] and job.get("ready"):
+        status = "Ready: " + job["plan"]["done"]
+    return {"ok": True, "lines": lines[start:], "next": job["count"], "running": job["running"],
+            "statusText": status, "model": job["plan"]["model"]}
 
 
 # ---------- ports ----------
@@ -566,6 +1170,9 @@ def cmd_serve(args):
     shown = "localhost" if host in ("0.0.0.0", "") else host
     print(f"FrontierTwin {app_version()} serving at http://{shown}:{port}  (Ctrl+C to stop)")
     print("Change the port any time from the page: Settings (gear icon).")
+    if float(config().get("auto_refresh_hours") or 0):
+        print(f"Automatic updates every {config()['auto_refresh_hours']:g} h (Settings or config.json).")
+    threading.Thread(target=auto_loop, daemon=True).start()
     try:
         while True:
             time.sleep(1)
@@ -575,6 +1182,11 @@ def cmd_serve(args):
 
 
 def main():
+    # pythonw (Windows autostart) has no console: keep output in frontiertwin.log
+    if sys.stdout is None or sys.stderr is None:
+        log = open(os.path.join(APP_DIR, "frontiertwin.log"), "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
     p = argparse.ArgumentParser(prog="ft.py", description="FrontierTwin self-hosted control")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve", help="start the dashboard")
@@ -584,6 +1196,9 @@ def main():
     r = sub.add_parser("refresh", help="rebuild data; optionally merge a catalog or discover new models")
     r.add_argument("--catalog", help="URL or path of a newer models.json")
     r.add_argument("--discover", action="store_true", help="add new Spark-sized open models from Hugging Face")
+    r.add_argument("--openrouter", action="store_true", help="add new frontier releases from OpenRouter")
+    r.add_argument("--aa", action="store_true", help="fetch Artificial Analysis scores (needs aa_api_key)")
+    r.add_argument("--auto", action="store_true", help="run every source enabled in config.json")
     r.set_defaults(fn=cmd_refresh)
     a = sub.add_parser("add", help="add/replace models from a JSON file (kept in overrides.json)")
     a.add_argument("file")
@@ -598,6 +1213,8 @@ def main():
     b = sub.add_parser("rollback", help="restore a backup (latest by default)")
     b.add_argument("backup", nargs="?")
     b.set_defaults(fn=cmd_rollback)
+    so = sub.add_parser("sources", help="show automatic-update settings")
+    so.set_defaults(fn=cmd_sources)
     v = sub.add_parser("version")
     v.set_defaults(fn=lambda _: print(app_version()))
     args = p.parse_args()

@@ -1,6 +1,8 @@
 # How to Run FrontierTwin
 
-Developer: Subramoniam AB (SAB) · Version 1.1.0
+Developer: Subramoniam AB (SAB) · Version 1.3.2
+
+New computer? Start with [INSTALL.md](INSTALL.md) (prerequisites, service and autostart scripts).
 
 Step-by-step setup, run, refresh and upgrade for DGX Spark (DGX OS), Ubuntu/Linux, macOS and Windows.
 
@@ -49,23 +51,23 @@ Check Python:
 
 ```bash
 # Option A: your home folder
-unzip frontiertwin-1.1.0.zip -d ~/
+unzip frontiertwin-1.3.2.zip -d ~/
 cd ~/frontiertwin
 
 # Option B: system-wide (recommended for a service)
-sudo unzip frontiertwin-1.1.0.zip -d /opt/
+sudo unzip frontiertwin-1.3.2.zip -d /opt/
 sudo chown -R $USER:$USER /opt/frontiertwin
 cd /opt/frontiertwin
 
 chmod +x start.sh ft.py
 ```
 
-If `unzip` is missing: `sudo apt install -y unzip`, or `python3 -m zipfile -e frontiertwin-1.1.0.zip ~/`.
+If `unzip` is missing: `sudo apt install -y unzip`, or `python3 -m zipfile -e frontiertwin-1.3.2.zip ~/`.
 
 **macOS**
 
 ```bash
-unzip frontiertwin-1.1.0.zip -d ~/
+unzip frontiertwin-1.3.2.zip -d ~/
 cd ~/frontiertwin
 chmod +x start.sh ft.py
 xattr -dr com.apple.quarantine .   # only if macOS blocks the scripts
@@ -74,7 +76,7 @@ xattr -dr com.apple.quarantine .   # only if macOS blocks the scripts
 **Windows (PowerShell)**
 
 ```powershell
-Expand-Archive .\frontiertwin-1.1.0.zip -DestinationPath C:\
+Expand-Archive .\frontiertwin-1.3.2.zip -DestinationPath C:\
 cd C:\frontiertwin
 ```
 
@@ -109,7 +111,7 @@ frontiertwin/
 Expected output:
 
 ```
-FrontierTwin 1.1.0 serving at http://localhost:8080  (Ctrl+C to stop)
+FrontierTwin 1.3.2 serving at http://localhost:8080  (Ctrl+C to stop)
 ```
 
 Open **http://localhost:8080**.
@@ -155,6 +157,18 @@ The default port is 8080. If it is taken:
 
 Offline file mode has no server to move; the Settings dialog shows the start command for the port you type.
 
+### Installing a model from the page
+
+1. Start FrontierTwin **on the computer that will run the model** (for example the DGX Spark): `./start.sh`.
+2. On that computer open `http://localhost:8080` → **Install models** tab.
+3. Pick the model, check that "this computer" is selected, pick a runtime.
+4. If the runtime shows "not installed", copy and run step 1 in a terminal (admin rights), then click **Recheck computer**.
+5. Click **Install on this computer**. Ollama downloads the model; llama.cpp and vLLM download and start serving (Stop ends it).
+6. Several models: tick them (or filter, then **Select all shown**) → **Install selected** → **Download all on this computer**.
+7. From another machine (laptop) you can read the steps, but one-click install is refused unless `"allow_remote_install": true` is set in `config.json`.
+
+The same tab works without the server (double-clicked `index.html`) and on the claude.ai dashboard: steps and scripts only.
+
 ## 4. `ft.py` command reference
 
 Run from the `frontiertwin` folder. Linux/macOS: `python3 ft.py ...` or `./ft.py ...`. Windows: `py -3 ft.py ...`.
@@ -189,8 +203,8 @@ python3 ft.py refresh --catalog https://example.com/frontiertwin/models.json
 python3 ft.py refresh --catalog /mnt/share/models.json --discover
 python3 ft.py add my-model.json
 python3 ft.py check-update --manifest https://example.com/frontiertwin/latest.json
-python3 ft.py upgrade --from frontiertwin-1.1.0.zip
-python3 ft.py upgrade --from https://example.com/frontiertwin-1.1.0.zip --replace-data
+python3 ft.py upgrade --from frontiertwin-1.3.2.zip
+python3 ft.py upgrade --from https://example.com/frontiertwin-1.3.2.zip --replace-data
 python3 ft.py rollback
 python3 ft.py rollback frontiertwin-1.0.0-20261117-055247.zip
 ```
@@ -220,6 +234,11 @@ python3 ft.py rollback frontiertwin-1.0.0-20261117-055247.zip
 | `update_manifest_url` | Default for `check-update` |
 | `discover_limit` | How many trending Hugging Face models `--discover` inspects |
 | `discover_max_age_days` | Ignore models older than this |
+| `auto_refresh_hours` | Automatic check interval in hours; `0` = off |
+| `sources` | `{"openrouter": true, "huggingface": true, "artificial_analysis": false}` |
+| `aa_api_key` | Artificial Analysis API key (not served to the browser) |
+| `allow_install` | `true` = Install tab may run downloads on this computer |
+| `allow_remote_install` | `true` = allow one-click install from other machines (default `false`, localhost only) |
 | `allow_web_refresh` | `true` = the header refresh button may rebuild data on the server (`POST /api/refresh`); `false` = button only re-reads data |
 | `web_refresh_discover` | `true` = the button also runs Hugging Face discovery (slower) |
 
@@ -393,6 +412,49 @@ Status dot in the header: green = refreshed in the last 10 days; amber = older.
 
 ## 10. Data refresh: automatic (scheduled)
 
+### Built-in automatic updates (recommended)
+
+While `ft.py serve` runs (terminal, service or Docker), a timer checks for new models every `auto_refresh_hours` (default 24). No cron or Task Scheduler needed.
+
+1. Open **Settings (gear icon) → Automatic updates**.
+2. Pick an interval (Off, 6 h, 12 h, daily, every 3 days, weekly).
+3. Tick the sources:
+   - **OpenRouter**: new frontier releases (no key).
+   - **Hugging Face**: new open models that fit one Spark at 4-bit (no key).
+   - **Artificial Analysis**: Intelligence Index scores (free key from artificialanalysis.ai). Paste the key; it is saved in `config.json` and never sent to the browser.
+4. Click **Save**. **Check now** runs the sources immediately.
+
+What happens on each check:
+
+```
+ timer / Check now / refresh icon
+        │
+        ├─ OpenRouter ──────> new frontier model? add (no score yet, NEW badge)
+        ├─ Hugging Face ────> new open model ≤ ~119 GB at 4-bit? add as pending
+        ├─ Artificial Analysis > AA index for known models; unscored ones get
+        │                       an estimated BenchLM-scale score (EST badge)
+        ├─ catalog_url ─────> merge a curated catalog, if set
+        └─ overrides.json ──> your own edits always win
+        │
+        └─> data/models.json rewritten → open pages update within 60 s
+```
+
+Command-line equivalents:
+
+```bash
+python3 ft.py sources                 # show interval and sources
+python3 ft.py refresh --auto          # run every enabled source now
+python3 ft.py refresh --openrouter    # frontier releases only
+python3 ft.py refresh --discover      # Hugging Face only
+python3 ft.py refresh --aa            # Artificial Analysis scores only
+```
+
+The sources need internet access from the machine running FrontierTwin. An unreachable source is skipped and the reason printed (terminal, `journalctl -u frontiertwin`, or `docker compose logs`).
+
+Use cron or Task Scheduler (below) only if the server is not running all the time.
+
+### cron / systemd timer / Task Scheduler
+
 **DGX OS / Ubuntu / macOS: cron (weekly, Monday 10:17)**
 
 ```bash
@@ -511,15 +573,15 @@ python3 ft.py check-update --manifest https://example.com/frontiertwin/latest.js
 Manifest format:
 
 ```json
-{ "version": "1.1.0", "url": "https://example.com/frontiertwin-1.1.0.zip", "notes": "What changed" }
+{ "version": "1.1.0", "url": "https://example.com/frontiertwin-1.3.2.zip", "notes": "What changed" }
 ```
 
 **Upgrade**
 
 ```bash
-python3 ft.py upgrade --from frontiertwin-1.1.0.zip           # local file
-python3 ft.py upgrade --from https://example.com/frontiertwin-1.1.0.zip
-python3 ft.py upgrade --from frontiertwin-1.1.0.zip --replace-data
+python3 ft.py upgrade --from frontiertwin-1.3.2.zip           # local file
+python3 ft.py upgrade --from https://example.com/frontiertwin-1.3.2.zip
+python3 ft.py upgrade --from frontiertwin-1.3.2.zip --replace-data
 ```
 
 What happens:

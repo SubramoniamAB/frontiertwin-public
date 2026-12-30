@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="frontiertwin-version" content="1.1.0">
+<meta name="frontiertwin-version" content="1.3.2">
 <title>FrontierTwin</title>
+<meta name="claude:search" content="Dashboard that matches paid frontier AI models (Claude, GPT, Gemini, Grok) to open models that run on one NVIDIA DGX Spark. Pick a model, version and effort level, weight capabilities with sliders, and see the closest local twin, a match matrix, effort mapping and copy-ready deploy commands. Similar to a model leaderboard or hardware fit calculator.">
 <meta name="author" content="Subramoniam AB (SAB)">
 <!-- FrontierTwin · Developer: Subramoniam AB (SAB) -->
 <style>
@@ -121,6 +122,59 @@ dialog#help::backdrop { background: rgb(15 20 25 / 0.45) }
 .emap .eqs { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px }
 .arch { font-size: 11px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; background: var(--chip) }
 .arch.moe { background: var(--frontier-soft); color: var(--frontier) }
+/* new / status badges, what's new */
+.newb { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: var(--accent); color: #fff; vertical-align: middle; margin-left: 6px }
+.estb { display: inline-block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); vertical-align: middle; margin-left: 6px }
+.oldb { display: inline-block; font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: var(--chip); color: var(--muted); vertical-align: middle; margin-left: 6px; text-transform: uppercase }
+.newlist { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px }
+.newchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: var(--panel) }
+.newchip .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em }
+/* view tabs + install view */
+.vtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: -4px }
+.vtabs button { border: 0; background: transparent; padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px }
+.vtabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--accent) }
+.ins-grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start }
+@media (max-width: 900px) { .ins-grid { grid-template-columns: minmax(0, 1fr) } }
+.ins-grid input[type=search] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100% }
+.inslist { display: grid; gap: 6px }
+.insitem { align-items: flex-start }
+.insitem input { margin: 3px 8px 0 0; width: 16px; height: 16px; flex: none }
+.insitem .nm { display: flex; flex: 1; min-width: 0 }
+.insitem .nm > span { display: grid }
+.insfilters label { font-size: 12px }
+.insfilters select { max-width: 170px }
+.selbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.btable td, .btable th { font-size: 13px }
+.btable .skip { color: var(--muted) }
+.insgroup { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 8px }
+.insitem { display: flex; justify-content: space-between; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--panel); padding: 8px 10px; border-radius: 8px }
+.insitem > span.nm { display: flex; gap: 0 }
+.insitem[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft) }
+.inshead h2 { font-size: 22px }
+.osrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px }
+.oscard, .rtcard { display: grid; gap: 2px; text-align: left; border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; border-radius: 10px; align-content: start }
+.oscard[aria-pressed="true"], .rtcard[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.rtcard:disabled { opacity: 0.5; cursor: not-allowed }
+.rtrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px }
+.rtcard .badge, .oscard .badge { margin-left: 6px; justify-self: start }
+.fitbox { font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--chip) }
+.fitbox.ok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good) }
+.fitbox.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn) }
+.fitbox.bad { background: color-mix(in srgb, var(--bad) 13%, transparent); color: var(--bad) }
+.okc { color: var(--good) }
+.insbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px }
+.insbar .copy { position: static }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 14px }
+.steps li { display: grid; gap: 6px }
+.steps p { margin: 0 }
+.steps .code pre { padding-right: 72px }
+.oneclick { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px }
+.oneclick input[type=password] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
+.joblog { background: var(--chip); border-radius: 8px; padding: 10px 12px; max-height: 280px; overflow: auto; font-family: var(--f-mono); font-size: 12px; margin: 0; white-space: pre-wrap }
+.joblog:empty { display: none }
+.primary { border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600 }
+.primary:disabled { opacity: 0.45; cursor: not-allowed }
+.sactions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap }
 /* credit */
 .credit { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap }
 .credit img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line) }
@@ -256,6 +310,11 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
 .primary { border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600 }
 .primary:hover { filter: brightness(1.08) }
 .snotes { margin: 0; padding-left: 18px; display: grid; gap: 4px }
+.schecks { display: grid; gap: 6px; font-size: 13px }
+.schecks label { display: flex; gap: 8px; align-items: flex-start }
+.schecks input[type=password] { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
+.sfield select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink) }
+dialog.sdlg { max-height: calc(100vh - 48px); overflow-y: auto }
 </style>
 </head>
 <body>
@@ -289,6 +348,35 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
     <p class="lede">Choose the paid model you rely on. FrontierTwin ranks the open models that run on a single DGX Spark by how closely they match it, shows where each falls short, and what it costs in speed and memory, with ready-to-run deploy commands.</p>
     <div class="kpis" id="kpis" hidden></div>
   </header>
+
+  <nav class="vtabs" aria-label="Views">
+    <button data-view="compare" aria-pressed="true">Compare models</button>
+    <button data-view="install" aria-pressed="false">Install models</button>
+  </nav>
+
+  <section id="installView" hidden>
+    <div class="ins-grid">
+      <aside class="panel" aria-label="Open models">
+        <h3>Open models <span class="small muted" id="insCount" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h3>
+        <input type="search" id="insSearch" placeholder="Search, e.g. Qwen4" aria-label="Search models">
+        <div class="filters insfilters">
+          <label for="insVendor">Vendor <select id="insVendor"><option value="">All</option></select></label>
+          <label for="insFam">Family <select id="insFam"><option value="">All</option></select></label>
+          <label for="insVer">Versions <select id="insVer"><option value="all">All versions</option><option value="latest">Latest of each family</option></select></label>
+          <label for="insKind">Status <select id="insKind"><option value="">All</option><option value="local">Scored</option><option value="pending">Pending scores</option><option value="frontier">Larger than one Spark</option></select></label>
+          <label for="insArch">Architecture <select id="insArch"><option value="">All</option><option value="MoE">MoE</option><option value="Dense">Dense</option></select></label>
+          <label for="insFit">Fits the selected machine <input type="checkbox" id="insFit"></label>
+        </div>
+        <div class="selbar">
+          <button class="preset" id="insSelAll">Select all shown</button>
+          <button class="preset" id="insSelNone">Clear</button>
+          <button class="primary" id="insBatch" disabled>Install selected</button>
+        </div>
+        <div class="inslist" id="insList"></div>
+      </aside>
+      <main class="panel" id="insMain" aria-live="polite"></main>
+    </div>
+  </section>
 
   <div id="app" hidden>
     <div class="grid">
@@ -364,7 +452,8 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
         <div class="cards" id="pending"></div>
       </section>
       <section class="panel">
-        <h2>What changed</h2>
+        <h2>What's new</h2>
+        <div id="newModels"></div>
         <ul class="log" id="log"></ul>
       </section>
     </div>
@@ -395,7 +484,7 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
     <div class="credit">
       <img alt="Subramoniam AB" src="data:image/jpeg;base64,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">
       <div class="who"><strong>Subramoniam AB (SAB)</strong><span>Developer</span></div>
-      <span class="small" id="buildInfo">FrontierTwin v1.1.0 · self-hosted · <span id="appVer"></span></span>
+      <span class="small" id="buildInfo">FrontierTwin v1.3.2 · self-hosted · <span id="appVer"></span></span>
     </div>
   </footer>
 </div>
@@ -419,6 +508,7 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
           <button data-t="h-matrix">Match matrix</button>
           <button data-t="h-effort">Effort levels &amp; MoE</button>
           <button data-t="h-deploy">Deploy on DGX Spark</button>
+          <button data-t="h-installtab">Install models</button>
           <button data-t="h-refresh">Refresh &amp; live updates</button>
           <button data-t="h-install">Install &amp; upgrade</button>
           <button data-t="h-about">About</button>
@@ -533,10 +623,29 @@ dialog.sdlg::backdrop { background: rgb(15 20 25 / 0.45) }
             <p><code>--max-model-len</code> is capped at 131072 to keep memory in budget; raise it if the model is small.</p>
           </section>
 
+          <section id="h-installtab" hidden>
+            <h3>Install models</h3>
+            <p>The <strong>Install models</strong> tab (top of the page, or <em>Install on Spark / PC…</em> in the twin panel) installs any open model in the catalog.</p>
+            <ol>
+              <li><strong>Pick a model</strong> on the left. All open models are listed (scored, pending, and open models larger than one Spark), grouped with counts. Filter by vendor, family, versions (all, or latest of each family), status, architecture, or "fits the selected machine".</li>
+              <li><strong>Pick the machine</strong>: DGX Spark, Linux + NVIDIA GPU, macOS (Apple Silicon) or Windows. The self-hosted app detects the computer it runs on.</li>
+              <li><strong>Pick a runtime</strong>: Ollama (simplest), llama.cpp, vLLM in Docker (Spark and Linux), LM Studio (macOS, Windows, Linux x86) or MLX (macOS). The recommended one is marked; runtimes with no package for that model are greyed out.</li>
+              <li><strong>Follow the steps</strong>: each has a Copy button; <em>Copy</em> at the top copies the whole script (bash, or PowerShell for Windows).</li>
+            </ol>
+            <p>The memory check compares the model with the machine: 119 GB on a Spark, GPU memory on Linux and Windows, about 75% of unified memory on a Mac.</p>
+            <h4>Install several models at once</h4>
+            <p>Tick the checkboxes (or <em>Select all shown</em> after filtering, e.g. vendor Alibaba + latest versions), then <strong>Install selected</strong>. The batch view lists each model with the runtime it will use (<em>Best per model</em>, or one runtime for all), package, size and fit, warns when the total exceeds free disk, and gives one script that installs each runtime once and then downloads every model. In the self-hosted app, <strong>Download all on this computer</strong> runs <code>ollama pull</code> or <code>hf download</code> for each model in turn; a failed model does not stop the rest.</p>
+            <h4>One-click install (self-hosted)</h4>
+            <p>When FrontierTwin runs with <code>python3 ft.py serve</code> on the target computer, <strong>Install on this computer</strong> runs the download and start steps there and shows the live log: <code>ollama pull</code>, <code>llama-server -hf …</code>, or <code>docker pull</code> + <code>docker run</code> for vLLM. Installing the runtime itself (Ollama, llama.cpp, Docker) needs admin rights, so that step stays manual; the panel shows whether it is already installed.</p>
+            <p>For safety, one-click install works only from a browser on the same computer (localhost) unless <code>allow_remote_install</code> is set to <code>true</code> in <code>config.json</code>. A Hugging Face token typed for vLLM is used for that run only and not saved.</p>
+          </section>
+
           <section id="h-refresh" hidden>
             <h3>Refresh &amp; live updates</h3>
             <p><strong>Automatic:</strong> open pages re-read the catalog every 60 seconds and when the tab regains focus. No reload needed.</p>
             <p><strong>Manual:</strong> click the <strong>refresh icon</strong> in the header. On a self-hosted server it rebuilds the catalog (merging <code>catalog_url</code> if set) and reloads the data. In offline file mode it reloads the page.</p>
+            <p><strong>New models:</strong> models added in the last 45 days carry a <span class="newb">NEW</span> badge and appear under <strong>What's new</strong>. <span class="estb">EST</span> marks a frontier score that is an estimate (for example a launch estimate before benchmarks are published). Frontier models with no score yet wait in What's new and join the picker once scored. Retired or replaced models stay selectable for history and are tagged.</p>
+            <p><strong>Automatic updates (self-hosted):</strong> the server re-checks for new models on a timer (default every 24 h): OpenRouter for new frontier releases, Hugging Face for new open models that fit one Spark, and optionally Artificial Analysis (free API key) for scores. Set it in <strong>Settings → Automatic updates</strong> or <code>config.json</code>.</p>
             <p><strong>Status chip:</strong> green = data refreshed within 10 days; amber = older or unreachable.</p>
             <h4>Command line (self-hosted)</h4>
             <pre>python3 ft.py refresh                     # rebuild + apply your overrides
@@ -623,7 +732,28 @@ python3 ft.py rollback                     # restore previous version</pre>
           <p class="small muted">If the port is busy, the start script asks for another one in the terminal.</p>
         </div>
 
+        <h3 style="margin-top:8px">Automatic updates</h3>
+        <p class="small muted" id="autoNow">Checking…</p>
+        <label class="sfield" for="autoHours">Check for new models
+          <select id="autoHours">
+            <option value="0">Off</option><option value="6">Every 6 hours</option><option value="12">Every 12 hours</option>
+            <option value="24">Every day</option><option value="72">Every 3 days</option><option value="168">Every week</option>
+          </select>
+        </label>
+        <div class="schecks">
+          <label><input type="checkbox" id="srcOR"> OpenRouter: new frontier releases (Claude, GPT, Gemini, Grok, Muse…)</label>
+          <label><input type="checkbox" id="srcHF"> Hugging Face: new open models that fit one Spark</label>
+          <label><input type="checkbox" id="srcAA"> Artificial Analysis: benchmark scores (free API key)</label>
+          <input type="password" id="aaKey" placeholder="Artificial Analysis API key (kept in config.json)" autocomplete="off">
+        </div>
+        <div class="smsg" id="autoMsg" role="status" hidden></div>
+        <div class="sactions">
+          <button type="button" class="preset" id="autoRun">Check now</button>
+          <button type="button" class="primary" id="autoSave">Save</button>
+        </div>
+
         <ul class="small muted snotes">
+          <li>New models are added with a NEW badge and listed under What's new; frontier models wait there until they have scores.</li>
           <li>Ports 1024–65535. The new port is saved in <code>config.json</code> and used the next time the app starts.</li>
           <li>Other machines need the port open in the firewall (Ubuntu: <code>sudo ufw allow &lt;port&gt;/tcp</code>).</li>
           <li>Docker: change the host side of <code>ports:</code> in <code>docker-compose.yml</code> instead.</li>
@@ -779,7 +909,21 @@ function tpsOf(m) {
 }
 
 /* ---------- data views ---------- */
-const frontier = () => state.models.filter(m => m.kind === "frontier");
+// Frontier targets need at least an overall score; unscored new releases wait in "What's new"
+const frontier = () => state.models.filter(m => m.kind === "frontier" && overallOf(m) != null);
+const NEW_DAYS = 45;
+function isNew(m) {
+  const d = m.added || m.released;
+  if (!d) { return false; }
+  return (Date.now() - new Date(d).getTime()) / 864e5 <= NEW_DAYS;
+}
+function tags(m) {
+  const out = [];
+  if (isNew(m)) { out.push(el("span", { class: "newb", text: "NEW" })); }
+  if (m.scoreEstimate) { out.push(el("span", { class: "estb", title: "Score is an estimate, not a measured benchmark", text: "EST" })); }
+  if (m.status === "retired" || m.status === "replaced") { out.push(el("span", { class: "oldb", title: m.notes || "", text: m.status })); }
+  return out;
+}
 const famOf = (m) => m.family || m.name;
 function verCmp(a, b) {
   // Newest first: release date, then dotted version number
@@ -835,7 +979,7 @@ function renderTargets() {
   $("targets").replaceChildren(...fams.map(([fam, versions]) => {
     const cur = versions.find(v => v.id === state.targetId) || versions.find(v => v.id === state.famPick[fam]) || versions[0];
     const btn = el("button", { class: "target", "aria-pressed": String(cur.id === state.targetId), onclick: () => selectTarget(cur.id) }, [
-      el("span", {}, [el("div", { text: cur.name }), el("div", { class: "tier", text: `${cur.tier || ""}${cur.price ? " · " + cur.price : ""}` })]),
+      el("span", {}, [el("div", {}, [cur.name, ...tags(cur)]), el("div", { class: "tier", text: `${cur.tier || ""}${cur.price ? " · " + cur.price : ""}` })]),
       el("span", { class: "mono", text: fmt(overallOf(cur), 1) }),
     ]);
     if (versions.length < 2) { return el("div", { class: "fam" }, [btn, el("span")]); }
@@ -907,6 +1051,7 @@ function renderKpis() {
     ["Spark-ready open models", String(locals.length + pend.length), `${locals.length} scored (ranked) · ${pend.length} pending (no scores yet)`],
     ["NVIDIA playbook models", String(pb), "official DGX Spark recipes"],
     ["Closest twin now", best ? fmt(best.pct) + "%" : "—", best ? `${best.L.name} vs ${T.name}` : ""],
+    ["New in last 45 days", String(state.models.filter(isNew).length), "models added; see What's new"],
     ["Data updated", state.meta?.lastRefreshed || "—", state.meta?.dataAsOf ? "benchmarks as of " + state.meta.dataAsOf : ""],
   ];
   $("kpis").replaceChildren(...tiles.map(([k, v, sub]) => el("div", { class: "kpi" }, [el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "s", text: sub })])));
@@ -938,7 +1083,7 @@ function renderHero() {
   const L = pick.L, v = verdictOf(pick.pct), isTop = pick === list[0];
 
   const vs = el("div", { class: "vs" }, [
-    el("div", { class: "side f" }, [el("div", { class: "label", text: "You pay for" }), el("div", { class: "name", text: F.name }), el("div", { class: "small", text: `Effort: ${effLabel(F, state.effort)}${effortLevels(F).length ? "" : " (only published level)"}` }),
+    el("div", { class: "side f" }, [el("div", { class: "label", text: "You pay for" }), el("div", { class: "name" }, [F.name, ...tags(F)]), el("div", { class: "small", text: `Effort: ${effLabel(F, state.effort)}${effortLevels(F).length ? "" : " (only published level)"}` }),
       el("div", { class: "small muted", text: `${F.vendor} · ${F.contextK >= 1000 ? (F.contextK / 1000).toFixed(F.contextK % 1000 ? 2 : 0) + "M" : F.contextK + "K"} context · ${F.price || "—"}` })]),
     el("div", { class: "gauge arrow", html: gauge(pick.pct, v.cls) }),
     el("div", { class: "side l" }, [el("div", { class: "label", text: isTop ? "Closest local twin" : "Selected local model" }), el("div", { class: "name", text: L.name }), el("div", { class: "small", text: `Mode: ${modeInfo(L, state.localMode).label}${modeInfo(L, state.localMode).measured ? "" : " (est.)"} · ${archText(L)}` }),
@@ -1002,7 +1147,7 @@ function renderHero() {
 
 /* ---------- deploy commands (adapted from NVIDIA DGX Spark playbooks) ---------- */
 const IMG = {
-  vllm: "nvcr.io/nvidia/vllm:26.05.post1-py3",
+  vllm: "nvcr.io/nvidia/vllm:26.10-py3",
   sglang: "lmsysorg/sglang:latest-cu130",
   trtllm: "nvcr.io/nvidia/tensorrt-llm/release:1.3.0rc13",
   webui: "ghcr.io/open-webui/open-webui:ollama",
@@ -1039,7 +1184,7 @@ function deployRecipes(m) {
     `  $VLLM_IMAGE ${BS}`,
     // vllm/vllm-openai images already use `vllm serve` as entrypoint
     `  ${/^vllm\/vllm-openai/.test(d.image || "") ? "" : "vllm serve "}${hf} ${BS}`,
-    `    --max-model-len ${maxLen(m)} --gpu-memory-utilization 0.85` + (d.vllmArgs ? ` ${BS}\n    ${d.vllmArgs}` : ""),
+    `    --max-model-len ${maxLen(m)} --gpu-memory-utilization 0.7` + (d.vllmArgs ? ` ${BS}\n    ${d.vllmArgs}` : ""),
     "",
     "# 3. Wait for it, then test",
     "timeout 900 bash -c 'until curl -sf http://localhost:8000/health >/dev/null; do sleep 10; done'",
@@ -1150,7 +1295,8 @@ function deployPanel(m) {
   const box = el("div", { class: "deploy" });
   const pbs = m.playbooks || [];
   box.append(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between" }, [
-    el("h3", { text: "Deploy on your DGX Spark" }),
+    el("span", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, [el("h3", { text: "Deploy on your DGX Spark" }),
+      el("button", { class: "primary", text: "Install on Spark / PC…", onclick: () => installFromTwin(m.id) })]),
     pbs.length
       ? el("span", {}, pbs.flatMap((p, i) => [el("a", { class: "badge", href: p.url, target: "_blank", rel: "noopener", text: "NVIDIA playbook: " + p.name }), i < pbs.length - 1 ? " " : ""]))
       : el("span", { class: "badge warn", text: "No NVIDIA playbook: community recipe" }),
@@ -1188,7 +1334,7 @@ function deployPanel(m) {
     tabs.append(t);
   }
   box.append(tabs, code, el("p", { class: "small muted", style: "margin:0",
-    text: "✓ = an official NVIDIA DGX Spark playbook covers this model on that runtime. Commands follow the playbooks (vLLM 26.05, TRT-LLM 1.3.0rc13, SGLang cu130); container tags change, so check the playbook page for the newest." }));
+    text: "✓ = an official NVIDIA DGX Spark playbook covers this model on that runtime. Commands follow the playbooks (vLLM 26.10, TRT-LLM 1.3.0rc13, SGLang cu130); container tags change, so check the playbook page for the newest." }));
   show(recipes[0]);
   return box;
 }
@@ -1211,7 +1357,7 @@ function renderEffort() {
       title: `AA index ${F.efforts[e === "top" ? lv[0] : e]}`, onclick: () => { state.effort = e === lv[0] ? "top" : e; renderEffort(); renderResults(); } });
   });
   box.replaceChildren(head, el("div", { class: "row" }, btns),
-    el("p", { class: "small muted", style: "margin:0", text: `Lower effort = cheaper, faster, weaker. ${F.name} ${effLabel(F, state.effort)}: ${fmt(effFactor(F, state.effort) * 100)}% of top-effort score (AA index).` }));
+    el("p", { class: "small muted", style: "margin:0", text: `Lower effort = cheaper, faster, weaker. ${F.name} ${effLabel(F, state.effort)}: ${fmt(effFactor(F, state.effort) * 100)}% of top-effort score (${F.effortSource || "AA index"}).` }));
 }
 
 function effortMap(F, L) {
@@ -1254,7 +1400,7 @@ function effortMap(F, L) {
     el("p", { class: "small muted", style: "margin:0", text: "Match % for every frontier effort level against every local reasoning mode, using your sliders. Outlined = cheapest local mode that reaches the best match for that row." }),
     el("div", { class: "scroll" }, el("table", {}, [thead, body])),
     el("ul", { class: "eqs" }, [...eqs, inv].filter(Boolean)),
-    el("p", { class: "small muted", style: "margin:0", text: (lv.length ? "Frontier levels: AA Intelligence Index per effort. " : `${F.name} publishes one level only. `) +
+    el("p", { class: "small muted", style: "margin:0", text: (lv.length ? `Frontier levels: ${F.effortSource || "AA Intelligence Index"} per effort. ` : `${F.name} publishes one level only. `) +
       (est ? "Local modes: estimated profile (low ×0.82, medium ×0.92, high = published score; thinking tokens 800 / 3,000 / 8,000) until measured on your Spark." : "Local modes: measured.") }),
   ]);
 }
@@ -1270,7 +1416,7 @@ function renderRank() {
   const rows = list.map(r => {
     const L = r.L, v = verdictOf(r.pct), sp = L.spark || {}, t = tpsOf(L);
     return el("tr", { class: L.id === state.twinId ? "sel" : "", onclick: () => { state.twinId = L.id; renderResults(); window.scrollTo({ top: 0, behavior: "smooth" }); } }, [
-      el("td", {}, [el("div", { text: L.name }), el("div", { class: "small muted", text: L.vendor })]),
+      el("td", {}, [el("div", {}, [L.name, ...tags(L)]), el("div", { class: "small muted", text: L.vendor })]),
       el("td", { class: "num", html: `<span class="mbar" style="width:${Math.round(r.pct * 0.6)}px"></span>${fmt(r.pct)}%` }),
       el("td", {}, el("span", { class: "verdict " + v.cls, text: v.label })),
       el("td", { class: "num", text: fmt(overallOf(L), 1) }),
@@ -1315,7 +1461,7 @@ function renderMatrix() {
 function renderPending() {
   const P = state.models.filter(m => m.kind === "pending");
   $("pending").replaceChildren(...(P.length ? P.map(m => el("div", { class: "card" }, [
-    el("div", { style: "display:flex;justify-content:space-between;gap:8px" }, [el("strong", { text: m.name }), el("span", { class: "mono small", text: tpsOf(m) ? fmt(tpsOf(m), 0) + " tok/s" : "" })]),
+    el("div", { style: "display:flex;justify-content:space-between;gap:8px" }, [el("strong", {}, [m.name, ...tags(m)]), el("span", { class: "mono small", text: tpsOf(m) ? fmt(tpsOf(m), 0) + (m.spark?.tpsSource === "estimated" ? " tok/s est." : " tok/s") : "" })]),
     el("div", { class: "small muted", text: `${m.spark?.quant || ""}${m.spark?.memGB ? " · ~" + fmt(m.spark.memGB) + " GB" : ""} · ${m.spark?.runtime || ""}` }),
     el("div", { class: "small", text: m.bestFor || "" }),
     (m.playbooks || []).length ? el("div", {}, el("span", { class: "badge", text: "NVIDIA playbook: " + m.playbooks.map(p => p.name).join(" · ") })) : null,
@@ -1327,6 +1473,13 @@ function renderPending() {
   ].filter(Boolean))) : [el("p", { class: "muted small", text: "Nothing waiting." })]));
 }
 function renderLog() {
+  // Newly added models (any kind), newest first
+  const fresh = state.models.filter(isNew).sort((a, b) => String(b.added || b.released).localeCompare(String(a.added || a.released)));
+  const kindLabel = (m) => m.kind === "frontier" ? (overallOf(m) == null ? "frontier · awaiting scores" : "frontier") : m.kind === "local" ? "Spark · scored" : "Spark · pending";
+  $("newModels").replaceChildren(fresh.length
+    ? el("div", { class: "newlist" }, fresh.map(m => el("span", { class: "newchip", title: (m.added || m.released || "") + (m.notes ? " · " + m.notes : "") }, [
+        el("strong", { text: m.name }), el("span", { class: "k", text: kindLabel(m) }), overallOf(m) != null ? el("span", { class: "mono", text: fmt(overallOf(m), 1) }) : null])))
+    : el("p", { class: "small muted", style: "margin:0", text: `No models added in the last ${NEW_DAYS} days.` }));
   const items = (state.meta?.changelog || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
   $("log").replaceChildren(...items.map(c => el("li", {}, [el("span", { class: "mono muted", text: c.date }), el("span", { text: c.text })])));
   // One link per site (first URL seen for that host)
@@ -1357,7 +1510,9 @@ function selectTarget(id, keepTwin = false) {
 }
 function renderAll() {
   if (!state.models.length) { return; }
-  $("empty").hidden = true; $("app").hidden = false;
+  $("empty").hidden = true;
+  const installActive = !$("installView").hidden || location.hash === "#install";
+  $("app").hidden = installActive;
   const fromHash = location.hash.slice(1);
   const F = frontier();
   if (!state.targetId || !F.some(m => m.id === state.targetId)) {
@@ -1365,11 +1520,13 @@ function renderAll() {
   }
   state.vendor = F.find(m => m.id === state.targetId)?.vendor || state.vendor;
   renderFamFilter(); renderVendors(); renderTargets(); renderPresets(); renderSliders(); renderResults(); renderPending(); renderLog(); renderStatus();
+  if (installActive) { showView("install"); }
 }
 
 ["fVision", "fTight", "fCtx", "fTps", "fVer", "fFam", "fPlaybook", "fArch", "fMode"].forEach(id => $(id).addEventListener("change", () => { state.localMode = $("fMode").value; renderResults(); }));
 window.addEventListener("hashchange", () => {
   const id = location.hash.slice(1);
+  if (id === "install") { showView("install"); return; }
   if (id && id !== state.targetId && frontier().some(m => m.id === id)) { state.vendor = null; selectTarget(id); renderVendors(); }
 });
 
@@ -1417,6 +1574,549 @@ $("btnRefresh").addEventListener("click", async () => {
     b.classList.remove("spin");
   }
 });
+
+/* ---------- Install tab: OS-specific install steps + one-click install (self-hosted) ----------
+
+   view flow:
+     model list ──> machine (Spark / Linux / macOS / Windows) ──> runtime ──> steps
+                                         │                                     │
+                     self-hosted: /api/system detects it          self-hosted: Install button
+                                                                   └─> /api/install job + live log
+*/
+const OS_LIST = [
+  { key: "spark", label: "DGX Spark", sub: "DGX OS · arm64 · GB10" },
+  { key: "linux", label: "Linux + NVIDIA GPU", sub: "Ubuntu / Debian · x86_64" },
+  { key: "mac", label: "macOS", sub: "Apple Silicon" },
+  { key: "win", label: "Windows", sub: "10 / 11 · NVIDIA or CPU" },
+];
+const RUNTIMES = {
+  ollama:   { label: "Ollama", note: "Simplest: one command per model; API on port 11434", os: ["spark", "linux", "mac", "win"] },
+  llamacpp: { label: "llama.cpp", note: "GGUF files, fine control, MTP speculative decoding; port 30000", os: ["spark", "linux", "mac", "win"] },
+  vllm:     { label: "vLLM (Docker)", note: "Fastest serving and batching on NVIDIA; port 8000", os: ["spark", "linux"] },
+  lmstudio: { label: "LM Studio", note: "Desktop app with chat UI and local server; port 1234", os: ["mac", "win", "linux"] },
+  mlx:      { label: "MLX", note: "Apple-native runtime; port 8080", os: ["mac"] },
+};
+const SPARK_USABLE_GB = 119;
+const MAC_GPU_SHARE = 0.75;           // macOS lets the GPU use about 3/4 of unified memory by default
+const OLLAMA_PORT = 11434, LLAMA_PORT = 30000, VLLM_PORT = 8000, LMS_PORT = 1234, MLX_PORT = 8080;
+const IMG_VLLM_SPARK = "nvcr.io/nvidia/vllm:26.10-py3";
+const IMG_VLLM_X86 = "vllm/vllm-openai:v0.33.0";
+const SPARK_GPU_UTIL = 0.7;           // NVIDIA guidance for unified memory
+const INSTALL_CTX = 32768;
+
+const ins = { model: null, os: null, runtime: null, search: "", fitOnly: false, sys: null, job: null, jobTimer: null,
+  selected: new Set(), mode: "single", batchRuntime: "auto", vendor: "", fam: "", ver: "all", kind: "", arch: "" };
+
+// Every open-weight model in the catalog: Spark-ready (scored, pending) and open frontier models
+function openModels() {
+  return state.models.filter(m => m.kind === "local" || m.kind === "pending" || (m.kind === "frontier" && m.open))
+    .sort((a, b) => Number(isNew(b)) - Number(isNew(a)) || (overallOf(b) ?? -1) - (overallOf(a) ?? -1) || a.name.localeCompare(b.name));
+}
+function modelMemGB(m) { return m.spark?.memGB || (m.paramsTotal ? Math.round(m.paramsTotal * 0.55 + 8) : null); }
+function machineMemGB(os) {
+  if (os === "spark") { return SPARK_USABLE_GB; }
+  const s = ins.sys;
+  if (!s || s.osKey !== os) { return null; }
+  if (os === "mac") { return Math.round((s.memGB || 0) * MAC_GPU_SHARE); }
+  return s.gpuMemGB || s.memGB || null;
+}
+function fitText(m, os) {
+  const need = modelMemGB(m), have = machineMemGB(os);
+  if (!need) { return { cls: "", text: "Memory need unknown" }; }
+  if (!have) { return { cls: "", text: `Needs ~${need} GB (GPU or unified memory)` }; }
+  if (need <= have * 0.9) { return { cls: "ok", text: `Fits: needs ~${need} GB of ${have} GB` }; }
+  if (need <= (ins.sys?.memGB || have)) { return { cls: "warn", text: `Tight: needs ~${need} GB, GPU has ${have} GB; layers spill to CPU (slower)` }; }
+  return { cls: "bad", text: `Does not fit: needs ~${need} GB, machine has ${have} GB` };
+}
+
+function runtimeAvail(m, rt, os) {
+  const d = m.deploy || {};
+  if (!RUNTIMES[rt].os.includes(os)) { return null; }
+  if (rt === "ollama") { return d.ollama || (d.gguf ? "hf.co/" + d.gguf : null); }
+  if (rt === "llamacpp") { return d.gguf || null; }
+  if (rt === "vllm") { return d.hf || null; }
+  if (rt === "lmstudio") { return d.gguf || d.lms || (m.kind !== "frontier" ? m.name.replace(/\s*\(.*\)/, "") : null); }
+  if (rt === "mlx") { return d.mlx || null; }
+  return null;
+}
+function bestRuntime(m, os) {
+  const order = os === "spark" ? ["ollama", "llamacpp", "vllm"] : os === "mac" ? ["ollama", "mlx", "llamacpp", "lmstudio"] : os === "linux" ? ["ollama", "llamacpp", "vllm", "lmstudio"] : ["ollama", "llamacpp", "lmstudio"];
+  return order.find(r => runtimeAvail(m, r, os)) || null;
+}
+function detectOS() {
+  if (ins.sys?.osKey) { return ins.sys.osKey; }
+  const p = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+  if (p.includes("mac")) { return "mac"; }
+  if (p.includes("win")) { return "win"; }
+  return "spark";
+}
+
+/* ---------- step builders: each returns [{title, cmd, note}] ---------- */
+
+function q(s) { return String(s).replace(/[^\w./:+@-]/g, ""); }     // command-safe model handles
+
+function stepsOllama(m, os) {
+  const d = m.deploy || {}, tag = q(runtimeAvail(m, "ollama", os)), min = d.ollamaMin;
+  const S = [];
+  if (os === "spark" || os === "linux") {
+    S.push({ title: "Install Ollama", cmd: `sudo apt-get update && sudo apt-get install -y zstd curl\ncurl -fsSL https://ollama.com/install.sh | sh\nollama --version`,
+      note: "The installer sets up a systemd service that starts Ollama automatically." + (min ? ` This model needs Ollama ${min} or newer; re-run the installer to update.` : "") });
+  } else if (os === "mac") {
+    S.push({ title: "Install Ollama", cmd: `brew install ollama\nbrew services start ollama\nollama --version`,
+      note: "Or download the app from https://ollama.com/download and open it once." + (min ? ` Needs Ollama ${min} or newer (brew upgrade ollama).` : "") });
+  } else {
+    S.push({ title: "Install Ollama (PowerShell)", cmd: `winget install --id Ollama.Ollama -e\nollama --version`,
+      note: "Or download OllamaSetup.exe from https://ollama.com/download. Open a new terminal after installing." + (min ? ` Needs Ollama ${min} or newer.` : "") });
+  }
+  S.push({ title: "Download the model", cmd: `ollama pull ${tag}`, note: d.ollama ? `About ${modelMemGB(m) || "?"} GB.` : "No official Ollama tag yet: this pulls the GGUF directly from Hugging Face." });
+  S.push({ title: "Run it", cmd: `ollama run ${tag} "Hello from my ${os === "spark" ? "DGX Spark" : "computer"}"` });
+  S.push(os === "win"
+    ? { title: "Test the API", cmd: `Invoke-RestMethod -Uri http://localhost:${OLLAMA_PORT}/api/chat -Method Post -ContentType 'application/json' -Body '{"model":"${tag}","messages":[{"role":"user","content":"Hello"}],"stream":false}'` }
+    : { title: "Test the API", cmd: `curl http://localhost:${OLLAMA_PORT}/api/chat -d '{"model":"${tag}","messages":[{"role":"user","content":"Hello"}],"stream":false}'`,
+        note: `OpenAI-compatible endpoint: http://localhost:${OLLAMA_PORT}/v1` });
+  if (os === "spark" || os === "linux") {
+    S.push({ title: "Reach it from other machines (optional)", cmd: `sudo systemctl edit ollama\n# add:\n# [Service]\n# Environment="OLLAMA_HOST=0.0.0.0:${OLLAMA_PORT}"\nsudo systemctl restart ollama` });
+  }
+  S.push({ title: "Remove the model", cmd: `ollama rm ${tag}` });
+  return S;
+}
+
+function stepsLlama(m, os) {
+  const g = q(m.deploy.gguf), ctx = Math.min((m.contextK || 128) * 1024, INSTALL_CTX);
+  const S = [];
+  if (os === "spark") {
+    S.push({ title: "Build llama.cpp with CUDA for GB10 (one time)", cmd:
+`sudo apt update && sudo apt install -y git cmake build-essential libcurl4-openssl-dev libssl-dev
+git clone https://github.com/ggml-org/llama.cpp ~/llama.cpp && cd ~/llama.cpp
+cmake -B build -DGGML_CUDA=ON -DGGML_CURL=ON -DCMAKE_CUDA_ARCHITECTURES=121a-real
+cmake --build build --config Release --target llama-server -j
+export PATH="$HOME/llama.cpp/build/bin:$PATH"`, note: "Follows the NVIDIA DGX Spark llama.cpp playbook. To update later: git pull, then repeat the two cmake lines." });
+  } else if (os === "linux") {
+    S.push({ title: "Build llama.cpp with CUDA (one time)", cmd:
+`sudo apt update && sudo apt install -y git cmake build-essential libcurl4-openssl-dev nvidia-cuda-toolkit
+git clone https://github.com/ggml-org/llama.cpp ~/llama.cpp && cd ~/llama.cpp
+cmake -B build -DGGML_CUDA=ON -DGGML_CURL=ON
+cmake --build build --config Release --target llama-server -j
+export PATH="$HOME/llama.cpp/build/bin:$PATH"`, note: "Or download a CUDA build from https://github.com/ggml-org/llama.cpp/releases (use a numbered bNNNNN release)." });
+  } else if (os === "mac") {
+    S.push({ title: "Install llama.cpp (Metal)", cmd: `brew install llama.cpp\nllama-server --version` });
+  } else {
+    S.push({ title: "Install llama.cpp (PowerShell)", cmd: `winget install --id ggml.llamacpp -e\nllama-server --version`,
+      note: "Or download the win-cuda (NVIDIA) or win-cpu zip from https://github.com/ggml-org/llama.cpp/releases and add the folder to PATH." });
+  }
+  S.push({ title: "Download and serve the model", cmd: `llama-server -hf ${g} ${BS}\n  --host 0.0.0.0 --port ${LLAMA_PORT} -c ${ctx} -ngl 999`.replace(` ${BS}\n  `, os === "win" ? " " : ` ${BS}\n  `),
+    note: "The first start downloads the GGUF (progress in the log). Add --spec-type draft-mtp --spec-draft-n-max 2 if the repo ships an MTP draft." });
+  S.push(os === "win"
+    ? { title: "Test", cmd: `Invoke-RestMethod -Uri http://localhost:${LLAMA_PORT}/v1/chat/completions -Method Post -ContentType 'application/json' -Body '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":100}'` }
+    : { title: "Test", cmd: `curl http://localhost:${LLAMA_PORT}/v1/chat/completions -H "Content-Type: application/json" ${BS}\n  -d '{"messages":[{"role":"user","content":"Hello"}],"max_tokens":100}'`, note: "Web chat UI: http://localhost:" + LLAMA_PORT });
+  S.push({ title: "Remove", cmd: os === "win" ? `Remove-Item -Recurse "$env:LOCALAPPDATA\\llama.cpp"   # downloaded models` : os === "mac" ? `rm -rf ~/Library/Caches/llama.cpp   # downloaded models` : `rm -rf ~/.cache/llama.cpp   # downloaded models` });
+  return S;
+}
+
+function stepsVllm(m, os) {
+  const d = m.deploy || {}, hf = q(d.hf), spark = os === "spark";
+  const img = d.image || (spark ? IMG_VLLM_SPARK : IMG_VLLM_X86);
+  const openai = /^vllm\/vllm-openai/.test(img);
+  const name = "ft-" + m.id, len = Math.min((m.contextK || 128) * 1024, 131072);
+  const S = [];
+  S.push(spark
+    ? { title: "Check Docker and GPU access", cmd: `docker run --rm --gpus=all nvcr.io/nvidia/cuda:13.0.1-devel-ubuntu24.04 nvidia-smi`, note: "DGX OS ships Docker and the NVIDIA container runtime." }
+    : { title: "Install Docker + NVIDIA Container Toolkit (one time)", cmd:
+`curl -fsSL https://get.docker.com | sh
+sudo apt-get install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+docker run --rm --gpus=all nvidia/cuda:12.8.0-base-ubuntu24.04 nvidia-smi`, note: "If apt cannot find nvidia-container-toolkit, add NVIDIA's repository first: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html" });
+  S.push({ title: "Hugging Face token", cmd: `export HF_TOKEN=<your_hf_token>`, note: "Create one at https://huggingface.co/settings/tokens (needed for gated models, faster downloads)." });
+  S.push({ title: "Start the server", cmd:
+`docker pull ${img}
+docker run -d --name ${name} --gpus all --ipc=host -p ${VLLM_PORT}:${VLLM_PORT} ${BS}
+  -e HF_TOKEN=$HF_TOKEN -v ~/.cache/huggingface:/root/.cache/huggingface ${BS}
+  ${img} ${BS}
+  ${openai ? "" : "vllm serve "}${hf} --max-model-len ${len} --gpu-memory-utilization ${spark ? SPARK_GPU_UTIL : 0.9}${d.vllmArgs ? ` ${BS}\n  ${d.vllmArgs}` : ""}`,
+    note: (spark ? `${IMG_VLLM_SPARK} is NVIDIA's arm64 build for DGX Spark; 0.7 memory utilization follows NVIDIA's unified-memory advice. ` : "") +
+      (m.released && m.released > "2026-11-01" ? "This model is newer than the container: if it fails to load, use the vLLM image named on the model card." : "") });
+  S.push({ title: "Wait and test", cmd: `docker logs -f ${name}   # wait for "Application startup complete", then Ctrl+C\ncurl http://localhost:${VLLM_PORT}/v1/chat/completions -H "Content-Type: application/json" ${BS}\n  -d '{"model":"${hf}","messages":[{"role":"user","content":"Hello"}],"max_tokens":100}'` });
+  S.push({ title: "Stop / remove", cmd: `docker rm -f ${name}\n# model files stay in ~/.cache/huggingface` });
+  return S;
+}
+
+function stepsLms(m, os) {
+  const d = m.deploy || {}, term = q(d.lms || (d.gguf || "").split(":")[0]);
+  const S = [];
+  S.push(os === "mac" ? { title: "Install LM Studio", cmd: `brew install --cask lm-studio` }
+    : os === "win" ? { title: "Install LM Studio (PowerShell)", cmd: `winget install --id ElementLabs.LMStudio -e` }
+    : { title: "Install LM Studio", cmd: `# Download the AppImage from https://lmstudio.ai/download\nchmod +x LM-Studio-*.AppImage && ./LM-Studio-*.AppImage`, note: "LM Studio for Linux is x86_64; use Ollama or llama.cpp on DGX Spark." });
+  S.push({ title: "Enable the command line (once)", cmd: os === "win" ? `& "$env:USERPROFILE\\.lmstudio\\bin\\lms.exe" bootstrap` : `~/.lmstudio/bin/lms bootstrap`, note: "Open LM Studio once first. Then open a new terminal." });
+  S.push({ title: "Download, load and serve", cmd: `lms get ${term}\nlms load ${term.split("/").pop()}\nlms server start`, note: `lms get searches by name; pick the quant it offers. OpenAI-compatible server: http://localhost:${LMS_PORT}/v1` });
+  return S;
+}
+
+function stepsMlx(m) {
+  const r = q(m.deploy.mlx);
+  return [
+    { title: "Install MLX-LM", cmd: `python3 -m pip install -U mlx-lm` },
+    { title: "Try it", cmd: `mlx_lm.generate --model ${r} --prompt "Hello"` },
+    { title: "Serve (OpenAI-compatible)", cmd: `mlx_lm.server --model ${r} --port ${MLX_PORT}` },
+    { title: "Remove", cmd: `rm -rf ~/.cache/huggingface/hub/models--${r.replace("/", "--")}` },
+  ];
+}
+
+function buildSteps(m, rt, os) {
+  if (rt === "ollama") { return stepsOllama(m, os); }
+  if (rt === "llamacpp") { return stepsLlama(m, os); }
+  if (rt === "vllm") { return stepsVllm(m, os); }
+  if (rt === "lmstudio") { return stepsLms(m, os); }
+  return stepsMlx(m);
+}
+function scriptText(steps, os) {
+  const head = os === "win" ? "# FrontierTwin install script (PowerShell)\n" : "#!/usr/bin/env bash\n# FrontierTwin install script\nset -e\n";
+  return head + steps.filter(s => !/^Remove|^Stop|^Reach/.test(s.title))
+    .map(s => `\n# ${s.title}\n${s.cmd.replace(/<your_hf_token>/, "${HF_TOKEN:?set HF_TOKEN first}")}`).join("\n") + "\n";
+}
+
+/* ---------- render ---------- */
+function copyBtn(text, label = "Copy") {
+  const b = el("button", { class: "copy", text: label });
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+    catch (e) { b.textContent = "Select and copy"; }
+    setTimeout(() => { b.textContent = label; }, 1600);
+  });
+  return b;
+}
+
+const INS_GROUPS = [
+  { key: "local", label: "Scored, runs on one Spark" },
+  { key: "pending", label: "Pending scores, runs on one Spark" },
+  { key: "frontier", label: "Open weights, larger than one Spark" },
+];
+function insFilters() {
+  // Vendor and family lists follow the other filters' current values
+  const all = openModels();
+  const fill = (id, vals, cur) => {
+    const sel = $(id);
+    sel.replaceChildren(el("option", { value: "", text: "All" }), ...vals.map(v => el("option", { value: v, text: v })));
+    sel.value = vals.includes(cur) ? cur : "";
+    return sel.value;
+  };
+  ins.vendor = fill("insVendor", [...new Set(all.map(m => m.vendor))].sort(), ins.vendor);
+  ins.fam = fill("insFam", [...new Set(all.filter(m => !ins.vendor || m.vendor === ins.vendor).map(famOf))].sort(), ins.fam);
+}
+function filteredOpen() {
+  const q2 = ins.search.toLowerCase();
+  let list = openModels()
+    .filter(m => !q2 || (m.name + " " + m.vendor + " " + (m.family || "") + " " + (m.version || "")).toLowerCase().includes(q2))
+    .filter(m => !ins.vendor || m.vendor === ins.vendor)
+    .filter(m => !ins.fam || famOf(m) === ins.fam)
+    .filter(m => !ins.kind || m.kind === ins.kind)
+    .filter(m => !ins.arch || archOf(m) === ins.arch)
+    .filter(m => !ins.fitOnly || fitText(m, ins.os || detectOS()).cls !== "bad");
+  if (ins.ver === "latest") { const keep = latestIds(list); list = list.filter(m => keep.has(m.id)); }
+  return list;
+}
+function renderInstallList() {
+  const all = openModels();
+  const list = filteredOpen();
+  const item = (m) => {
+    const cb = el("input", { type: "checkbox", "aria-label": "Select " + m.name });
+    cb.checked = ins.selected.has(m.id);
+    cb.addEventListener("click", (e) => { e.stopPropagation(); });
+    cb.addEventListener("change", () => { if (cb.checked) { ins.selected.add(m.id); } else { ins.selected.delete(m.id); } updateSelBar(); if (ins.mode === "batch") { renderInstall(); } });
+    return el("div", { class: "insitem", role: "button", tabindex: "0", "aria-pressed": String(ins.mode === "single" && ins.model === m.id),
+      onclick: () => { ins.model = m.id; ins.runtime = null; ins.mode = "single"; renderInstall(); },
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ins.model = m.id; ins.runtime = null; ins.mode = "single"; renderInstall(); } } }, [
+      el("span", { class: "nm" }, [cb, el("span", {}, [el("strong", {}, [m.name, ...tags(m)]),
+        el("span", { class: "small muted", text: `${m.vendor} · ${m.version ? "v" + m.version + " · " : ""}${archText(m)} · ~${modelMemGB(m) || "?"} GB` })])]),
+      el("span", { class: "mono small", text: overallOf(m) != null ? fmt(overallOf(m), 1) : "pending" }),
+    ]);
+  };
+  const groups = INS_GROUPS.map(g => ({ ...g, items: list.filter(m => m.kind === g.key) })).filter(g => g.items.length);
+  $("insCount").textContent = list.length === all.length ? `${all.length} open models` : `${list.length} of ${all.length} open models`;
+  updateSelBar();
+  $("insList").replaceChildren(...(groups.length ? groups.flatMap(g => [el("div", { class: "insgroup", text: `${g.label} · ${g.items.length}` }), ...g.items.map(item)])
+    : [el("p", { class: "small muted", text: "No model matches. Clear the search or the fit filter." })]));
+}
+
+function updateSelBar() {
+  const n = ins.selected.size;
+  $("insBatch").disabled = !n;
+  $("insBatch").textContent = n ? `Install selected (${n})` : "Install selected";
+}
+function renderInstall() {
+  if (!state.models.length) { return; }
+  if (ins.mode === "batch" && ins.selected.size) { renderBatch(); return; }
+  ins.mode = "single";
+  if (!ins.model || !state.models.some(m => m.id === ins.model)) { ins.model = (openModels()[0] || {}).id; }
+  if (!ins.os) { ins.os = detectOS(); }
+  const m = state.models.find(x => x.id === ins.model);
+  renderInstallList();
+  if (!m) { return; }
+  const os = ins.os;
+  if (!ins.runtime || !runtimeAvail(m, ins.runtime, os)) { ins.runtime = bestRuntime(m, os); }
+  const fit = fitText(m, os);
+
+  const head = el("div", { class: "inshead" }, [
+    el("div", {}, [el("div", { class: "eyebrow", text: "Install an open model" }), el("h2", {}, [m.name, ...tags(m)]),
+      el("p", { class: "small muted", style: "margin:4px 0 0", text: `${m.vendor} · ${archText(m)} · ${m.contextK ? (m.contextK >= 1000 ? "1M" : m.contextK + "K") + " context" : ""}${overallOf(m) != null ? " · score " + fmt(overallOf(m), 1) : " · pending scores"}${tpsOf(m) ? " · ~" + fmt(tpsOf(m)) + " tok/s on Spark" : ""}` })]),
+  ]);
+
+  const osRow = el("div", { class: "osrow" }, OS_LIST.map(o => el("button", { class: "oscard", "aria-pressed": String(o.key === os),
+    onclick: () => { ins.os = o.key; ins.runtime = null; renderInstall(); } }, [el("strong", { text: o.label }), el("span", { class: "small muted", text: o.sub }),
+      ins.sys?.osKey === o.key ? el("span", { class: "badge", text: "this computer" }) : null])));
+
+  const fitBox = el("div", { class: "fitbox " + fit.cls, text: fit.text });
+
+  const rtRow = el("div", { class: "rtrow" }, Object.entries(RUNTIMES).filter(([k, r]) => r.os.includes(os)).map(([k, r]) => {
+    const av = runtimeAvail(m, k, os);
+    const detected = ins.sys?.osKey === os && ins.sys.tools ? (k === "vllm" ? ins.sys.tools.docker : k === "llamacpp" ? ins.sys.tools["llama-server"] : k === "lmstudio" ? ins.sys.tools.lms : k === "mlx" ? ins.sys.tools.mlx_lm : ins.sys.tools.ollama) : undefined;
+    const card = el("button", { class: "rtcard", "aria-pressed": String(k === ins.runtime), title: av ? "" : "No package of this model for this runtime yet",
+      onclick: () => { ins.runtime = k; renderInstall(); } }, [
+      el("strong", {}, [r.label, k === bestRuntime(m, os) ? el("span", { class: "badge", text: "recommended" }) : null]),
+      el("span", { class: "small muted", text: av ? r.note : "Not available for this model yet" }),
+      detected !== undefined ? el("span", { class: "small " + (detected ? "okc" : "muted"), text: detected ? `installed${typeof detected === "string" ? " · " + detected : ""}` : "not installed on this computer" }) : null,
+    ]);
+    card.disabled = !av;
+    return card;
+  }));
+
+  const main = $("insMain");
+  if (!ins.runtime) {
+    main.replaceChildren(head, el("h3", { text: "1 · Machine" }), osRow, fitBox, el("h3", { text: "2 · Runtime" }), rtRow,
+      el("p", { class: "muted", text: (m.deploy?.note ? m.deploy.note + " " : "") + (m.kind === "frontier" ? "This open model needs several DGX Sparks or a multi-GPU server; see NVIDIA's multi-Spark vLLM playbook (build.nvidia.com/spark/vllm-cluster). " : "") + "No single-machine install package for this model on this machine type yet. Try another machine type, or check back after the next catalog update." }));
+    return;
+  }
+  const steps = buildSteps(m, ins.runtime, os);
+  const stepEls = el("ol", { class: "steps" }, steps.map(s => el("li", {}, [
+    el("strong", { text: s.title }),
+    el("div", { class: "code" }, [copyBtn(s.cmd), el("pre", { text: s.cmd })]),
+    s.note ? el("p", { class: "small muted", text: s.note }) : null,
+  ])));
+  const script = scriptText(steps, os);
+  const handle = runtimeAvail(m, ins.runtime, os);
+  const verified = (m.deploy?.verified || []).length;
+
+  const blocks = [head, el("h3", { text: "1 · Machine" }), osRow, fitBox, el("h3", { text: "2 · Runtime" }), rtRow,
+    el("div", { class: "insbar" }, [el("h3", { text: `3 · Steps for ${OS_LIST.find(o => o.key === os).label} · ${RUNTIMES[ins.runtime].label}` }),
+      el("span", {}, [copyBtn(script, os === "win" ? "Copy PowerShell script" : "Copy bash script")]), ]),
+    el("p", { class: "small muted", style: "margin:0", text: `Package: ${handle}${verified ? "" : " · not yet confirmed on Hugging Face/Ollama; check the name before downloading"}. Steps reflect the runtimes' current install methods (Ollama, llama.cpp, vLLM ${os === "spark" ? IMG_VLLM_SPARK : IMG_VLLM_X86}, LM Studio, MLX) as of the catalog date.` }),
+    stepEls];
+
+  // One-click install (self-hosted server, same machine type)
+  blocks.push(oneClickPanel(m, os));
+  main.replaceChildren(...blocks);
+}
+
+function oneClickPanel(m, os) {
+  const box = el("div", { class: "oneclick" });
+  if (!window.FT_SERVER) {
+    box.append(el("h3", { text: "4 · One-click install" }),
+      el("p", { class: "small muted", style: "margin:0", text: "Available in the self-hosted FrontierTwin app (python3 ft.py serve on the target machine): it detects the computer and runs the download and start steps for you. Here, copy the steps above." }));
+    return box;
+  }
+  const s = ins.sys;
+  const same = s && s.osKey === os;
+  const rt = ins.runtime;
+  const can = s && s.installAllowed && same && ["ollama", "llamacpp", "vllm"].includes(rt);
+  const need = rt === "vllm" ? "docker" : rt === "llamacpp" ? "llama-server" : "ollama";
+  const has = s?.tools?.[need];
+  const token = rt === "vllm" ? el("input", { type: "password", id: "insToken", placeholder: "Hugging Face token (optional, not saved)", autocomplete: "off" }) : null;
+  const btn = el("button", { class: "primary", id: "insGo", text: `Install on this computer` });
+  const why = !s ? "Checking this computer…" : !same ? `This server runs on ${OS_LIST.find(o => o.key === s.osKey)?.label || s.osKey}; pick that machine type to install here.`
+    : !s.installAllowed ? s.installReason : !["ollama", "llamacpp", "vllm"].includes(rt) ? `${RUNTIMES[rt].label} installs through its app; follow the steps above.`
+    : !has ? `${RUNTIMES[rt].label} is not installed yet. Run step 1 above (it needs admin rights), then click Recheck.` : "";
+  btn.disabled = !(can && has);
+  const fitNow = fitText(m, os);
+  btn.addEventListener("click", () => {
+    // A model that does not fit gets a second, explicit click
+    if (fitNow.cls === "bad" && !btn.dataset.confirm) { btn.dataset.confirm = "1"; btn.textContent = "Does not fit: click again to install anyway"; return; }
+    startInstall(m, rt);
+  });
+  const recheck = el("button", { class: "preset", text: "Recheck computer", onclick: async () => { await loadSystem(); renderInstall(); } });
+  const log = el("pre", { class: "joblog", id: "jobLog", text: ins.job && ins.job.model === m.id ? ins.job.text || "" : "" });
+  const status = el("div", { class: "small", id: "jobStatus", text: ins.job && ins.job.model === m.id ? ins.job.statusText || "" : "" });
+  box.append(...[el("h3", { text: "4 · One-click install" }),
+    el("p", { class: "small muted", style: "margin:0", text: s ? `This computer: ${s.osName} ${s.arch}, ${s.memGB || "?"} GB RAM${s.gpu ? ", " + s.gpu : ""}${s.diskFreeGB ? ", " + s.diskFreeGB + " GB free disk" : ""}.` : "" }),
+    why ? el("div", { class: "fitbox warn", text: why }) : null, token,
+    el("div", { class: "sactions" }, [recheck, btn, ins.job && ins.job.model === m.id && ins.job.running ? el("button", { class: "preset", text: "Stop", onclick: stopInstall }) : null]),
+    status, log].filter(Boolean));
+  return box;
+}
+
+async function loadSystem() {
+  if (!window.FT_SERVER) { return; }
+  try { ins.sys = await (await fetch("api/system", { cache: "no-store" })).json(); } catch (e) { ins.sys = null; }
+}
+
+async function startInstall(m, rt) {
+  const body = { model: m.id, runtime: rt };
+  const t = $("insToken")?.value?.trim();
+  if (t) { body.hfToken = t; }
+  const r = await (await fetch("api/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  if (!r.ok) { toast(r.message || "Install could not start."); return; }
+  ins.job = { id: r.job, model: m.id, text: "", since: 0, running: true, statusText: "Starting…" };
+  pollJob();
+  renderInstall();
+}
+async function pollJob() {
+  clearTimeout(ins.jobTimer);
+  const j = ins.job;
+  if (!j) { return; }
+  try {
+    const r = await (await fetch(`api/jobs/${encodeURIComponent(j.id)}?since=${j.since}`, { cache: "no-store" })).json();
+    j.text = (j.text + (r.lines || []).join("\n") + ((r.lines || []).length ? "\n" : "")).slice(-20000);
+    j.since = r.next ?? j.since;
+    j.running = r.running;
+    j.statusText = r.statusText || "";
+    const lg = $("jobLog"), st = $("jobStatus");
+    if (lg) { lg.textContent = j.text; lg.scrollTop = lg.scrollHeight; }
+    if (st) { st.textContent = j.statusText; }
+    if (!r.running) { renderInstall(); toast(j.statusText); return; }
+  } catch (e) { /* server busy; retry */ }
+  ins.jobTimer = setTimeout(pollJob, 1500);
+}
+async function stopInstall() {
+  if (!ins.job) { return; }
+  await fetch(`api/jobs/${encodeURIComponent(ins.job.id)}/stop`, { method: "POST" }).catch(() => {});
+}
+
+
+/* ---------- batch install: several models in one go ----------
+   per model: chosen runtime if it has a package, else the best available one;
+   steps: runtime installs once, then one download per model                  */
+const BATCH_RUNTIMES = ["ollama", "vllm", "llamacpp", "lmstudio", "mlx"];
+function batchDownload(m, rt, os) {
+  const d = m.deploy || {}, h = q(runtimeAvail(m, rt, os) || "");
+  if (rt === "ollama") { return `ollama pull ${h}`; }
+  if (rt === "vllm") { return `hf download ${q(d.hf)}`; }
+  if (rt === "llamacpp") { const [repo, quant] = d.gguf.split(":"); return `hf download ${q(repo)}${quant ? ` --include "*${q(quant)}*"` : ""}`; }
+  if (rt === "lmstudio") { return `lms get "${h}"`; }
+  return `hf download ${q(d.mlx)}`;
+}
+function batchPrereq(rt, os) {
+  if (rt === "vllm" || rt === "llamacpp" || rt === "mlx") {
+    const hf = { title: "Hugging Face CLI (downloads)", cmd: os === "win" ? "py -3 -m pip install -U huggingface_hub" : "python3 -m pip install -U huggingface_hub   # provides the hf command" };
+    const main = buildSteps({ deploy: { hf: "x/x", gguf: "x/x:Q4_K_M", mlx: "x/x" }, id: "x", name: "x", contextK: 128 }, rt, os)[0];
+    return rt === "vllm" ? [main, hf] : [main, hf];
+  }
+  return [buildSteps({ deploy: { ollama: "x", gguf: "x/x:Q4" }, name: "x", id: "x" }, rt, os)[0]];
+}
+function batchPlan(os) {
+  const rows = [];
+  for (const id of ins.selected) {
+    const m = state.models.find(x => x.id === id);
+    if (!m) { continue; }
+    let rt = ins.batchRuntime === "auto" ? bestRuntime(m, os) : (runtimeAvail(m, ins.batchRuntime, os) ? ins.batchRuntime : null);
+    rows.push({ m, rt, fit: fitText(m, os), pkg: rt ? runtimeAvail(m, rt, os) : null,
+      why: rt ? "" : (m.deploy?.note || (ins.batchRuntime === "auto" ? "No package for this machine type" : `No ${RUNTIMES[ins.batchRuntime].label} package`)) });
+  }
+  return rows;
+}
+function batchScript(rows, os) {
+  const used = [...new Set(rows.filter(r => r.rt).map(r => r.rt))];
+  const lines = [os === "win" ? "# FrontierTwin batch install (PowerShell)" : "#!/usr/bin/env bash\n# FrontierTwin batch install\nset -e"];
+  for (const rt of used) {
+    for (const st of batchPrereq(rt, os)) { lines.push(`\n# ${RUNTIMES[rt].label}: ${st.title}\n${st.cmd}`); }
+  }
+  lines.push("\n# Download the models");
+  for (const r of rows.filter(r => r.rt)) { lines.push(`# ${r.m.name} (${RUNTIMES[r.rt].label})\n${batchDownload(r.m, r.rt, os)}`); }
+  for (const r of rows.filter(r => !r.rt)) { lines.push(`# skipped: ${r.m.name} (${r.why})`); }
+  return lines.join("\n") + "\n";
+}
+function renderBatch() {
+  if (!ins.os) { ins.os = detectOS(); }
+  const os = ins.os;
+  renderInstallList();
+  const rows = batchPlan(os);
+  const ok = rows.filter(r => r.rt);
+  const total = ok.reduce((a, r) => a + (modelMemGB(r.m) || 0), 0);
+  const osRow = el("div", { class: "osrow" }, OS_LIST.map(o => el("button", { class: "oscard", "aria-pressed": String(o.key === os),
+    onclick: () => { ins.os = o.key; renderInstall(); } }, [el("strong", { text: o.label }), el("span", { class: "small muted", text: o.sub }),
+      ins.sys?.osKey === o.key ? el("span", { class: "badge", text: "this computer" }) : null])));
+  const rtOpts = ["auto", ...BATCH_RUNTIMES.filter(r => RUNTIMES[r].os.includes(os))];
+  const rtRow = el("div", { class: "selbar" }, rtOpts.map(r => el("button", { class: "etab", "aria-pressed": String(ins.batchRuntime === r),
+    text: r === "auto" ? "Best per model" : RUNTIMES[r].label, onclick: () => { ins.batchRuntime = r; renderInstall(); } })));
+  const table = el("div", { class: "scroll" }, el("table", { class: "btable" }, [
+    el("thead", {}, el("tr", {}, ["Model", "Runtime", "Package", "Size", "Fit", ""].map(h => el("th", { text: h })))),
+    el("tbody", {}, rows.map(r => el("tr", { class: r.rt ? "" : "skip" }, [
+      el("td", {}, [r.m.name, ...tags(r.m)]),
+      el("td", { text: r.rt ? RUNTIMES[r.rt].label : "skipped" }),
+      el("td", { class: "small mono", text: r.pkg || r.why }),
+      el("td", { class: "num", text: modelMemGB(r.m) ? "~" + modelMemGB(r.m) + " GB" : "—" }),
+      el("td", {}, el("span", { class: "fit " + (r.fit.cls === "ok" ? "native" : r.fit.cls === "bad" ? "tight" : ""), text: r.fit.cls === "ok" ? "fits" : r.fit.cls === "bad" ? "no" : r.fit.cls === "warn" ? "tight" : "?" })),
+      el("td", {}, el("button", { class: "preset", text: "Remove", onclick: () => { ins.selected.delete(r.m.id); renderInstall(); } })),
+    ]))),
+  ]));
+  const script = batchScript(rows, os);
+  const disk = ins.sys?.osKey === os && ins.sys.diskFreeGB ? ` · ${ins.sys.diskFreeGB} GB free on this computer` : "";
+  const blocks = [
+    el("div", { class: "inshead" }, [el("div", { class: "eyebrow", text: "Batch install" }), el("h2", { text: `${rows.length} models selected` }),
+      el("p", { class: "small muted", style: "margin:4px 0 0", text: `${ok.length} can be installed on this machine type · about ${total} GB to download${disk}. Models are downloaded one after another; start any of them afterwards with its single-model steps.` })]),
+    ins.sys?.osKey === os && ins.sys.diskFreeGB && total > ins.sys.diskFreeGB
+      ? el("div", { class: "fitbox bad", text: `Not enough disk: about ${total} GB needed, ${ins.sys.diskFreeGB} GB free. Remove some models from the selection.` }) : null,
+    el("h3", { text: "1 · Machine" }), osRow,
+    el("h3", { text: "2 · Runtime" }), rtRow,
+    el("h3", { text: "3 · Models" }), table,
+    el("div", { class: "insbar" }, [el("h3", { text: "4 · Script" }), copyBtn(script, os === "win" ? "Copy PowerShell script" : "Copy bash script")]),
+    el("div", { class: "code" }, [el("pre", { text: script })]),
+    el("p", { class: "small muted", style: "margin:0", text: "Runtime install lines need admin rights and run once. vLLM, llama.cpp and MLX downloads use the Hugging Face CLI (hf) so files are cached before you serve them." }),
+    batchOneClick(rows, os),
+  ];
+  $("insMain").replaceChildren(...blocks.filter(Boolean));
+}
+function batchOneClick(rows, os) {
+  const box = el("div", { class: "oneclick" });
+  if (!window.FT_SERVER) {
+    box.append(el("h3", { text: "5 · One-click batch download" }),
+      el("p", { class: "small muted", style: "margin:0", text: "In the self-hosted app (python3 ft.py serve on the target computer) this downloads every selected model for you, one after another, with a live log." }));
+    return box;
+  }
+  const s = ins.sys, same = s && s.osKey === os;
+  const btn = el("button", { class: "primary", id: "insGo", text: "Download all on this computer" });
+  const why = !s ? "Checking this computer…" : !same ? "Pick this computer's machine type to download here." : !s.installAllowed ? s.installReason : "";
+  btn.disabled = !!why || !rows.some(r => r.rt && r.rt !== "lmstudio");
+  btn.addEventListener("click", () => startBatch(rows.filter(r => r.rt).map(r => ({ model: r.m.id, runtime: r.rt }))));
+  const log = el("pre", { class: "joblog", id: "jobLog", text: ins.job && ins.job.model === "batch" ? ins.job.text || "" : "" });
+  const status = el("div", { class: "small", id: "jobStatus", text: ins.job && ins.job.model === "batch" ? ins.job.statusText || "" : "" });
+  box.append(...[el("h3", { text: "5 · One-click batch download" }),
+    el("p", { class: "small muted", style: "margin:0", text: "Runs ollama pull or hf download for each model that has a package; LM Studio models are skipped (use its app). A failed model does not stop the others." }),
+    why ? el("div", { class: "fitbox warn", text: why }) : null,
+    el("div", { class: "sactions" }, [el("button", { class: "preset", text: "Recheck computer", onclick: async () => { await loadSystem(); renderInstall(); } }), btn,
+      ins.job && ins.job.model === "batch" && ins.job.running ? el("button", { class: "preset", text: "Stop", onclick: stopInstall }) : null]),
+    status, log].filter(Boolean));
+  return box;
+}
+async function startBatch(items) {
+  const r = await (await fetch("api/install-batch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) })).json();
+  if (!r.ok) { toast(r.message || "Batch could not start."); return; }
+  ins.job = { id: r.job, model: "batch", text: "", since: 0, running: true, statusText: "Starting…" };
+  pollJob();
+  renderInstall();
+}
+
+/* ---------- view switching (Compare / Install) ---------- */
+function showView(v) {
+  const install = v === "install";
+  $("app").hidden = install || !state.models.length;
+  $("installView").hidden = !install;
+  document.querySelectorAll(".vtabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+  if (install) {
+    insFilters();
+    try { history.replaceState(null, "", "#install"); } catch (e) { /* optional */ }
+    loadSystem().then(renderInstall);
+    renderInstall();
+  } else if (location.hash === "#install") {
+    try { history.replaceState(null, "", "#" + (state.targetId || "")); } catch (e) { /* optional */ }
+  }
+}
+document.querySelectorAll(".vtabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+$("insSearch").addEventListener("input", (e) => { ins.search = e.target.value; renderInstallList(); });
+$("insFit").addEventListener("change", (e) => { ins.fitOnly = e.target.checked; renderInstallList(); });
+[["insVendor", "vendor"], ["insFam", "fam"], ["insVer", "ver"], ["insKind", "kind"], ["insArch", "arch"]].forEach(([id, key]) =>
+  $(id).addEventListener("change", (e) => { ins[key] = e.target.value; if (key === "vendor") { ins.fam = ""; } insFilters(); renderInstallList(); }));
+$("insSelAll").addEventListener("click", () => { filteredOpen().forEach(m => ins.selected.add(m.id)); renderInstallList(); if (ins.mode === "batch") { renderInstall(); } });
+$("insSelNone").addEventListener("click", () => { ins.selected.clear(); ins.mode = "single"; renderInstall(); });
+$("insBatch").addEventListener("click", () => { ins.mode = "batch"; renderInstall(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+function installFromTwin(id) { ins.model = id; ins.runtime = null; showView("install"); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
 /* FrontierTwin · Developer: Subramoniam AB (SAB) */
 /* ---------- live data: polls data/models.json; file:// uses data/models.js ---------- */
@@ -1467,6 +2167,10 @@ if (location.protocol === "file:") {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); } });
   fetch("api/version").then(r => r.ok ? r.json() : null).then(v => {
     if (v && $("appVer")) { $("appVer").textContent = `server ${v.version} · data ${v.dataAsOf || ""}`; }
+    if (v) {
+      window.FT_SERVER = true;                 // enables one-click install in the Install tab
+      if (!$("installView").hidden) { loadSystem().then(renderInstall); }
+    }
   }).catch(() => {});
 }
 
@@ -1564,6 +2268,66 @@ $("setApply").addEventListener("click", () => applyPort());
 $("setPort").addEventListener("input", () => { setMsg("", ""); if (IS_FILE) { fileCmd(); } });
 $("setForm").addEventListener("submit", (e) => { e.preventDefault(); if (!IS_FILE) { applyPort(); } });
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) { $("settings").close(); } });
+
+/* ---------- settings: automatic updates ---------- */
+function autoMsg(kind, text) {
+  const m = $("autoMsg");
+  m.className = "smsg " + kind;
+  m.textContent = text;
+  m.hidden = !text;
+}
+
+async function loadAuto() {
+  if (IS_FILE) {
+    $("autoNow").textContent = "Needs the server (python3 ft.py serve).";
+    ["autoHours", "srcOR", "srcHF", "srcAA", "aaKey", "autoRun", "autoSave"].forEach(id => { $(id).disabled = true; });
+    return;
+  }
+  try {
+    const v = await (await fetch("api/version", { cache: "no-store" })).json();
+    const a = v.auto || {};
+    const hrs = String(a.hours ?? 0);
+    $("autoHours").value = [...$("autoHours").options].some(o => o.value === hrs) ? hrs : "24";
+    $("srcOR").checked = !!a.sources?.openrouter;
+    $("srcHF").checked = !!a.sources?.huggingface;
+    $("srcAA").checked = !!a.sources?.artificial_analysis;
+    $("aaKey").placeholder = a.aaKeySet ? "API key saved (enter a new one to replace)" : "Artificial Analysis API key (kept in config.json)";
+    $("autoNow").textContent = (a.hours ? `On, every ${a.hours} h.` : "Off.") +
+      (a.last ? ` Last check ${a.last.replace("T", " ")}: ${a.result || ""}` : " Not run since the server started.") +
+      (a.next ? ` Next ${a.next.replace("T", " ")}.` : "");
+  } catch (e) {
+    $("autoNow").textContent = "Could not read the server's update settings.";
+  }
+}
+
+async function saveAuto() {
+  const body = { hours: Number($("autoHours").value),
+    sources: { openrouter: $("srcOR").checked, huggingface: $("srcHF").checked, artificial_analysis: $("srcAA").checked } };
+  if ($("aaKey").value.trim()) { body.aa_api_key = $("aaKey").value.trim(); }
+  if (body.sources.artificial_analysis && !body.aa_api_key && !$("aaKey").placeholder.startsWith("API key saved")) {
+    autoMsg("err", "Artificial Analysis needs an API key (free at artificialanalysis.ai).");
+    return;
+  }
+  const r = await (await fetch("api/autoupdate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  autoMsg(r.ok ? "ok" : "err", r.message);
+  $("aaKey").value = "";
+  loadAuto();
+}
+
+async function runAuto() {
+  autoMsg("info", "Checking sources for new models…");
+  try {
+    const msg = await window.ftRefresh();
+    autoMsg("ok", msg);
+  } catch (e) {
+    autoMsg("err", "Check failed: " + e.message);
+  }
+  loadAuto();
+}
+
+$("autoSave").addEventListener("click", () => saveAuto().catch(e => autoMsg("err", "Save failed: " + e.message)));
+$("autoRun").addEventListener("click", runAuto);
+$("btnSettings").addEventListener("click", loadAuto);
 </script>
 
 </body>

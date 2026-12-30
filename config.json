@@ -6,5 +6,14 @@
   "discover_limit": 60,
   "discover_max_age_days": 120,
   "allow_web_refresh": true,
-  "web_refresh_discover": false
+  "web_refresh_discover": false,
+  "auto_refresh_hours": 24,
+  "sources": {
+    "openrouter": true,
+    "huggingface": true,
+    "artificial_analysis": false
+  },
+  "aa_api_key": "",
+  "allow_install": true,
+  "allow_remote_install": false
 }

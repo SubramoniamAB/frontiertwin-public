@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.3.2 (2026-12-30)
+- INSTALL.md: setting up on a new computer (prerequisites, install, first start, service and autostart, network access, optional runtimes, update/move/remove, troubleshooting) for Ubuntu / DGX OS, Windows, macOS and Docker
+- service/linux-service.sh (systemd), service/macos-service.sh (LaunchAgent), service/windows-service.ps1 (Task Scheduler, logon or boot, firewall)
+- Windows autostart without console: output goes to frontiertwin.log
+
+## 1.3.1 (2026-12-30)
+- Fix: Install tab showed only the first ~10 models (list was cut off inside a scroll box); all 31 open models now listed in groups with counts, including open models larger than one Spark
+- Filters: vendor, family, versions (all / latest), status, architecture, fits machine
+- Batch install: checkboxes, Select all shown, per-model runtime (Best per model or one runtime), disk check, combined script, one-click "Download all" (POST /api/install-batch)
+- LM Studio offered for every Spark-size model via name search
+
+## 1.3.0 (2026-12-30)
+- Install models tab: model list, machine (DGX Spark, Linux + NVIDIA, macOS, Windows), runtime (Ollama, llama.cpp, vLLM, LM Studio, MLX), memory check, OS-specific steps with Copy and full bash/PowerShell script
+- One-click install in the self-hosted app: GET /api/system, POST /api/install, GET /api/jobs/<id>, live log, Stop; localhost-only unless allow_remote_install
+- Twin panel: "Install on Spark / PC…" button
+- vLLM on DGX Spark: nvcr.io/nvidia/vllm:26.10-py3 with 0.7 GPU memory utilization
+- Qwen4-35B-A3B: Ollama tag qwen4:35b-a3b (vision, tools, thinking), GGUF and FP8 packages
+- Help topic "Install models"
+
+## 1.2.0 (2026-12-30)
+- Catalog update: GPT-6.3 Astra (95.4, new #1), GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Neon, Gemini Helium, Claude Opus 5.6 and Sonnet 5.6 (estimated), Muse Ember 1.1
+- Spark models: Qwen4-35B-A3B (58.3, top scored, 64 tok/s), Inkling 2 Mini (56.2); pending: Mistral 5 Nano, Ling 3.2 Air, Muse Glimmer 1.5, Nemotron-Labs Cascade-3
+- BenchLM rescoring applied; Gemini 4 Argon retired, Hydrogen replaced by Helium
+- Automatic model updates: built-in timer; sources OpenRouter, Hugging Face, Artificial Analysis (AA score converted to BenchLM scale)
+- Settings → Automatic updates (interval, sources, API key, Check now); `ft.py refresh --auto/--openrouter/--aa`, `ft.py sources`
+- NEW / EST / retired badges; What's new panel; KPI tile for new models
+
 ## 1.1.0 (2026-11-18)
 - Frontier effort levels (low / medium / high / xhigh / max) from AA index per effort: Fable 5.2, Opus 5.5, GPT-6 Astra, Gemini 4 Carbon
 - Local reasoning mode (low / medium / high), estimated profile, per-model measured `modes` override
